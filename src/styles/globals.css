@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: 255 255 255;
+  --color-fg: 15 23 42;
+  --color-muted: 100 116 139;
+  --color-accent: 59 130 246;
+  --agent-risk-low: 34 197 94;
+  --agent-risk-med: 234 179 8;
+  --agent-risk-high: 239 68 68;
+  --radius: 8px;
+}
+html[data-theme="fraud"]  { --color-accent: 220 38 38; }
+html[data-theme="wealth"] { --color-accent: 16 185 129; }
+html[data-theme="lending"]{ --color-accent: 99 102 241; }

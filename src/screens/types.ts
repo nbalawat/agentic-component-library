@@ -75,6 +75,9 @@ export type AccountRow = {
   fit?: number;
   domain?: string;
   industry?: string;
+  founded?: number;
+  stage?: string;
+  logo?: string;
 };
 
 export type ActivityItem = {

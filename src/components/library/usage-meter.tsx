@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { asItems, itemTitle } from './product';
 
 export type UsageMeterProps = {
   total?: number;
@@ -23,18 +23,23 @@ export type UsageMeterProps = {
   children?: React.ReactNode;
 };
 
-export function UsageMeter(props: UsageMeterProps) {
+export function UsageMeter({ title = 'Usage', used, total = 40, className }: UsageMeterProps) {
+  const rows = asItems(used);
+  const spent = rows.reduce((sum, row) => sum + (Number(row.value) || 0), 0);
+  const pct = Math.min(100, Math.round((spent / Math.max(total, 1)) * 100));
   return (
-    <FamilyView
-      name="Usage Meter"
-      slug="usage-meter"
-      family="chart"
-      summary="Plan usage and AI credits \u2013 a stacked credits meter by category, daily sparkline, limits and a button that speaks up near the limit"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <section className={cn('rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-slate-500">{spent} of {total} used</p>
+      <div className="mt-3 h-2 rounded-full bg-slate-100" role="meter" aria-label={title} aria-valuemin={0} aria-valuemax={total} aria-valuenow={spent}>
+        <div className="h-2 rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </div>
+      <ul className="mt-3 space-y-1 text-sm">
+        {rows.map((row, index) => (
+          <li key={String(row.id ?? index)} className="flex justify-between"><span>{itemTitle(row)}</span><span>{String(row.value ?? '')}</span></li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

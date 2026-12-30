@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { Button } from '../../ui/button';
 
 export type PermissionRequestProps = {
   agent?: unknown;
@@ -22,18 +22,21 @@ export type PermissionRequestProps = {
   children?: React.ReactNode;
 };
 
-export function PermissionRequest(props: PermissionRequestProps) {
+export function PermissionRequest({ action = 'Send mail', reason, className }: PermissionRequestProps) {
+  const [decision, setDecision] = useState<'pending' | 'allowed' | 'denied'>('pending');
   return (
-    <FamilyView
-      name="Permission Request"
-      slug="permission-request"
-      family="panel"
-      summary="An agent asks for one specific right \u2013 who, why and exactly what will happen \u2013 and you allow it once, for an hour or always; then it folds into one line with Revoke"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <section className={cn('rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)} aria-label={action}>
+      <h2 className="text-sm font-semibold">{action}</h2>
+      {reason ? <p className="mt-1 text-sm text-slate-500">{reason}</p> : null}
+      {decision === 'pending' ? (
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" onClick={() => setDecision('allowed')}>Allow once</Button>
+          <Button size="sm" variant="secondary" onClick={() => setDecision('denied')}>Deny</Button>
+        </div>
+      ) : (
+        <p className="mt-3 text-sm" aria-live="polite">{decision === 'allowed' ? 'Allowed once' : 'Denied'}</p>
+      )}
+    </section>
   );
 }
 

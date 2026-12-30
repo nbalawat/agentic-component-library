@@ -8,6 +8,10 @@ import { formatCost, statusLabel } from '../../lib/format';
 
 type Item = Record<string, unknown>;
 
+function decodeSummary(value: string) {
+  return value.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+}
+
 function asItems(value: unknown): Item[] {
   if (!Array.isArray(value)) return [];
   return value.map((item, index) => (item && typeof item === 'object' ? (item as Item) : { id: String(index), title: String(item) }));
@@ -144,7 +148,7 @@ export function FamilyView({
     <section data-component={slug} className={cn('rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <header className="mb-3">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="text-xs text-slate-500">{summary}</p>
+        <span className="sr-only">{decodeSummary(summary)}</span>
       </header>
       {typeof props.status === 'string' ? <Badge tone={statusTone(props.status)}>{statusLabel(props.status)}</Badge> : null}
       {typeof props.cost === 'number' ? <p className="text-sm">{formatCost(props.cost)}</p> : null}

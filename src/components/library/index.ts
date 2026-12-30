@@ -125,7 +125,7 @@ export { TokenBudget } from './token-budget';
 export { TokenFlow } from './token-flow';
 export { ToolAccessMap } from './tool-access-map';
 export { ToolActivity } from './tool-activity';
-export { ToolCallCard } from './tool-call-card';
+export { ToolCallCard, ToolCallGroup } from './tool-call-card';
 export { ToolCallLens } from './tool-call-lens';
 export { ToolCallsNetwork } from './tool-calls-network';
 export { TraceWaterfall } from './trace-waterfall';

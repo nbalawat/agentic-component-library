@@ -1,6 +1,6 @@
 import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { asItems, itemId, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type AgentActivityLogProps = {
   entries?: unknown[];
@@ -19,18 +19,23 @@ export type AgentActivityLogProps = {
   children?: React.ReactNode;
 };
 
-export function AgentActivityLog(props: AgentActivityLogProps) {
+export function AgentActivityLog({ entries, title = 'Activity', empty = 'Nothing logged yet', className }: AgentActivityLogProps) {
+  const rows = asItems(entries);
   return (
-    <FamilyView
-      name="Agent Activity Log"
-      slug="agent-activity-log"
-      family="list"
-      summary="Everything an agent did on a run as a log you read like a story \u2013 sub-agents branch off on their own lanes and merge back in, questions wait right in the log"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={title} className={className}>
+      {rows.length ? (
+        <ol className="space-y-2 text-sm">
+          {rows.map((entry, index) => (
+            <li key={itemId(entry, index)} className="flex gap-3 rounded-lg border px-3 py-2">
+              <span className="w-16 shrink-0 text-xs text-slate-500">{String(entry.at ?? entry.time ?? 'Now')}</span>
+              <span>{itemTitle(entry)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-slate-500">{empty}</p>
+      )}
+    </ProductCard>
   );
 }
 

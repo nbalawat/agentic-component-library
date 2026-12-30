@@ -68,21 +68,36 @@ export const orchestrationAgents: OrchestrationAgent[] = [
 ];
 
 export const accounts: AccountRow[] = [
-  { id: 'acme', name: 'Acme Health', country: 'US', signal: 'hiring', people: 240, growth: 12, hoursSinceFound: 6, fit: 92, domain: 'acme.example', industry: 'Health' },
-  { id: 'north', name: 'Northwind', country: 'UK', signal: 'funding', people: 80, growth: 4, hoursSinceFound: 18, fit: 77, domain: 'north.example', industry: 'Logistics' },
-  { id: 'lumen', name: 'Lumen Labs', country: 'DE', signal: 'launch', people: 36, growth: 21, hoursSinceFound: 2, fit: 88, domain: 'lumen.example', industry: 'AI' },
+  { id: 'bluepeak', name: 'Bluepeak', country: 'Canada', signal: 'funding', people: 214, growth: 18, hoursSinceFound: 2, fit: 92, domain: 'bluepeak.example', industry: 'Climate', founded: 2018, stage: 'Series B' },
+  { id: 'lumen', name: 'Lumen Health', country: 'United Kingdom', signal: 'hiring', people: 486, growth: 31, hoursSinceFound: 5, fit: 86, domain: 'lumenhealth.example', industry: 'Health', founded: 2016, stage: 'Series C' },
+  { id: 'orbit', name: 'Orbit Freight', country: 'Netherlands', signal: 'market', people: 1240, growth: 7, hoursSinceFound: 9, fit: 71, domain: 'orbitfreight.example', industry: 'Logistics', founded: 2011, stage: 'Growth' },
+  { id: 'fernway', name: 'Fernway', country: 'Germany', signal: 'launch', people: 96, growth: 22, hoursSinceFound: 14, fit: 88, domain: 'fernway.example', industry: 'Software', founded: 2020, stage: 'Series A' },
+  { id: 'quanta', name: 'Quanta Retail', country: 'United States', signal: 'growth', people: 3120, growth: 12, hoursSinceFound: 20, fit: 64, domain: 'quantaretail.example', industry: 'Retail', founded: 2004, stage: 'Public' },
+  { id: 'halcyon', name: 'Halcyon AI', country: 'France', signal: 'funding', people: 58, growth: 64, hoursSinceFound: 24, fit: 95, domain: 'halcyon.example', industry: 'AI', founded: 2022, stage: 'Seed' },
+  { id: 'kestrel', name: 'Kestrel Pay', country: 'Singapore', signal: 'leadership', people: 730, growth: 4, hoursSinceFound: 26, fit: 58, domain: 'kestrelpay.example', industry: 'Fintech', founded: 2015, stage: 'Series C' },
+  { id: 'mosaic', name: 'Mosaic Learning', country: 'Australia', signal: 'hiring', people: 342, growth: 27, hoursSinceFound: 28, fit: 77, domain: 'mosaiclearning.example', industry: 'Education', founded: 2017, stage: 'Series B' },
+  { id: 'tidepool', name: 'Tidepool', country: 'Portugal', signal: 'launch', people: 41, growth: 15, hoursSinceFound: 48, fit: 81, domain: 'tidepool.example', industry: 'Climate', founded: 2021, stage: 'Series A' },
+  { id: 'ardent', name: 'Ardent Robotics', country: 'Japan', signal: 'market', people: 1890, growth: 9, hoursSinceFound: 50, fit: 69, domain: 'ardent.example', industry: 'Robotics', founded: 2009, stage: 'Growth' },
+  { id: 'corvid', name: 'Corvid Security', country: 'Israel', signal: 'growth', people: 412, growth: 19, hoursSinceFound: 72, fit: 74, domain: 'corvid.example', industry: 'Security', founded: 2014, stage: 'Series B' },
+  { id: 'sundial', name: 'Sundial Energy', country: 'Spain', signal: 'leadership', people: 1105, growth: -3, hoursSinceFound: 96, fit: 42, domain: 'sundial.example', industry: 'Energy', founded: 2008, stage: 'Public' },
 ];
 
 export const activityItems: ActivityItem[] = [
   { id: 'a1', at: '09:14', app: 'Mail', text: 'Sent the weekly update to Priya Shah', task: 'Weekly update', by: 'approved' },
   { id: 'a2', at: '09:02', app: 'Docs', text: 'Drafted the Q3 memo', task: 'Board prep', by: 'auto' },
+  { id: 'a4', at: '08:41', app: 'Mail', text: 'Asked Tom Becker for the staging keys', task: 'Onboarding emails', by: 'approved' },
+  { id: 'a5', at: '07:18', app: 'GitHub', text: 'Opened pull request #482 – Retry failed billing webhooks', task: 'Billing webhooks', by: 'auto' },
   { id: 'a3', at: 'Yesterday', app: 'Calendar', text: 'Moved the review to Friday', by: 'auto', final: 'The meeting already happened' },
+  { id: 'a6', at: 'Yesterday', app: 'Mail', text: 'Sent an invoice reminder to Lumen Studio', task: 'Billing webhooks', by: 'approved', undone: true },
 ];
 
 export const agents = [
-  { id: 'lead', name: 'Orchestrator', role: 'Lead', status: 'running', task: 'Prepare the Q3 board update' },
-  { id: 'research', name: 'Researcher', role: 'Research', status: 'done', task: 'Compare competitors' },
-  { id: 'writer', name: 'Writer', role: 'Write', status: 'waiting', task: 'Draft the memo' },
+  { id: 'builder', name: 'Builder', role: 'Writes and ships code', status: 'running', task: 'Checking 48,210 rows', model: 'Opus 5.5', runs: 38, cost: 46 },
+  { id: 'reviewer', name: 'Reviewer', role: 'Reviews pull requests', status: 'running', task: 'Review PR #482', model: 'Sonnet 5.5', runs: 64, cost: 22 },
+  { id: 'writer', name: 'Writer', role: 'Drafts posts, emails and notes', status: 'running', task: 'Draft the memo', model: 'Sonnet 5.5', runs: 27, cost: 12 },
+  { id: 'ops', name: 'Ops', role: 'Keeps data and tools tidy', status: 'idle', task: 'Idle', model: 'GPT-6 mini', runs: 112, cost: 9 },
+  { id: 'research', name: 'Researcher', role: 'Reads widely, writes cited briefs', status: 'idle', task: 'Compare competitors', model: 'Gemini 3.8 Pro', runs: 9, cost: 32 },
+  { id: 'support', name: 'Support', role: 'Answers customer questions', status: 'paused', task: 'Paused', model: 'Grok 5', runs: 0, cost: 0 },
 ];
 
 export const laneAgents = [

@@ -1,6 +1,8 @@
 import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { Badge, statusTone } from '../../ui/badge';
+import { statusLabel } from '../../lib/format';
+import { asItems, itemId, itemStatus, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type MergeQueueProps = {
   branches?: unknown[];
@@ -16,18 +18,25 @@ export type MergeQueueProps = {
   children?: React.ReactNode;
 };
 
-export function MergeQueue(props: MergeQueueProps) {
+export function MergeQueue({ branches, title = 'Pull requests', className }: MergeQueueProps) {
+  const rows = asItems(branches);
   return (
-    <FamilyView
-      name="Merge Queue"
-      slug="merge-queue"
-      family="panel"
-      summary="Branches waiting to land on main, merged one after the other \u2013 a live graph of every branch with its commits, drawn back into main as it merges"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={title} className={className}>
+      <ul className="space-y-2">
+        {rows.map((branch, index) => {
+          const status = itemStatus(branch);
+          return (
+            <li key={itemId(branch, index)} className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm">
+              <span>
+                <span className="font-medium">{itemTitle(branch)}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">Ready to merge into main</span>
+              </span>
+              {status ? <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge> : <Badge>Open</Badge>}
+            </li>
+          );
+        })}
+      </ul>
+    </ProductCard>
   );
 }
 

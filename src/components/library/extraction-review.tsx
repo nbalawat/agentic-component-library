@@ -1,6 +1,8 @@
-import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import React, { useState } from 'react';
+import { Badge, statusTone } from '../../ui/badge';
+import { statusLabel } from '../../lib/format';
+import { asItems, itemId, itemStatus, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type ExtractionReviewProps = {
   docs?: unknown[];
@@ -15,18 +17,38 @@ export type ExtractionReviewProps = {
   children?: React.ReactNode;
 };
 
-export function ExtractionReview(props: ExtractionReviewProps) {
+export function ExtractionReview({ docs, className }: ExtractionReviewProps) {
+  const rows = asItems(docs);
+  const [open, setOpen] = useState(rows[0] ? itemId(rows[0], 0) : '');
+  const current = rows.find((row, index) => itemId(row, index) === open) ?? rows[0];
   return (
-    <FamilyView
-      name="Extraction Review"
-      slug="extraction-review"
-      family="panel"
-      summary="Checking what an agent pulled out of documents \u2013 every field shows where it came from, and a wrong lookup becomes a failure case the agent learns from"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title="Step inspector" className={className}>
+      <div className="grid gap-3 md:grid-cols-[180px_1fr]">
+        <ul className="space-y-1">
+          {rows.map((doc, index) => {
+            const id = itemId(doc, index);
+            return (
+              <li key={id}>
+                <button type="button" className="w-full rounded-md px-2 py-1 text-left text-sm hover:bg-slate-50" aria-current={id === open ? 'true' : undefined} onClick={() => setOpen(id)}>
+                  {itemTitle(doc)}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {current ? (
+          <div className="rounded-xl border p-3 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <strong>{itemTitle(current)}</strong>
+              {itemStatus(current) ? <Badge tone={statusTone(itemStatus(current)!)}>{statusLabel(itemStatus(current)!)}</Badge> : null}
+            </div>
+            <p className="mt-2 text-slate-500">{String(current.detail ?? current.reason ?? 'The extractor skipped this row. Review the source and retry.')}</p>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">No step selected</p>
+        )}
+      </div>
+    </ProductCard>
   );
 }
 

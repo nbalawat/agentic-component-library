@@ -158,7 +158,7 @@ export function LogoMarquee({
     <section
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
-      className={cn('relative space-y-4 overflow-hidden py-4', className)}
+      className={cn('relative space-y-4 overflow-hidden py-4 dark:text-slate-100', className)}
       style={{ maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)' }}
       onMouseEnter={() => pauseStrip(true)}
       onMouseLeave={() => pauseStrip(false)}

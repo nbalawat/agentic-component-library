@@ -56,7 +56,7 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
   const update = (next: Task[]) => onChange?.(next);
 
   return (
-    <section ref={board} aria-label="Task board" className={cn('space-y-3', className)}>
+    <section ref={board} aria-label="Task board" className={cn('space-y-3 dark:text-slate-100', className)}>
       {path?.length ? (
         <nav aria-label="Board path" className="text-sm text-slate-500">
           {path.map((part, index) => (

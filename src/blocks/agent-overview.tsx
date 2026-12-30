@@ -20,7 +20,7 @@ export type AgentOverviewProps = {
 
 export function AgentOverview({ title, subtitle, activity, timeSplit, budget, latency, transit, window, className }: AgentOverviewProps) {
   return (
-    <section aria-label={title ?? 'Agent overview'} className={cn('space-y-3', className)}>
+    <section aria-label={title ?? 'Agent overview'} className={cn('space-y-3 dark:text-slate-100', className)}>
       {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
       {subtitle ? <p className="text-sm text-slate-500">{subtitle}</p> : null}
       <div className="grid gap-3 @container md:grid-cols-2">

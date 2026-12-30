@@ -46,7 +46,7 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
       <p className="sr-only">{used.toLocaleString()} of {limit.toLocaleString()} tokens used, {Math.round(share * 100)} percent</p>
       <div className="mt-2 grid grid-cols-12 gap-1" aria-hidden>
         {Array.from({ length: cells }, (_, index) => (
-          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30')} />
+          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100 dark:bg-slate-700', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30')} />
         ))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">

@@ -72,9 +72,9 @@ export function PlatformSidebar({
   const used = Number.isFinite(usage?.value) ? Math.min(1, Math.max(0, usage!.value)) : 0;
 
   return (
-    <SidebarShell name={workspace.name} folded={folded} className={className}>
-      <div className="flex items-center gap-1 border-b p-2">
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-1 truncate text-left text-sm font-semibold" onClick={workspace.onSwitch}>
+    <SidebarShell name={workspace.name} folded={folded} className={cn('rtl:text-right', className)}>
+      <div className="flex items-center gap-1 border-b p-2 rtl:flex-row-reverse">
+        <button type="button" className="flex min-w-0 flex-1 items-center gap-1 truncate text-left text-sm font-semibold dark:text-slate-100 rtl:text-right" onClick={workspace.onSwitch}>
           <span className="truncate">{folded ? workspace.name.slice(0, 1) : workspace.name}</span>
           {workspace.onSwitch && !folded ? <span className="text-slate-400" aria-hidden>↕</span> : null}
         </button>
@@ -94,7 +94,7 @@ export function PlatformSidebar({
         <FoldButton folded={folded} name={workspace.name} onToggle={() => setFolded(!folded)} />
       </div>
       {views.length === 2 && !folded ? (
-        <div role="tablist" aria-label="Views" className="m-2 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+        <div role="tablist" aria-label="Views" className="m-2 grid grid-cols-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800 rtl:grid-flow-col-dense">
           {views.map((view) => (
             <button
               key={view.id}
@@ -102,7 +102,7 @@ export function PlatformSidebar({
               role="tab"
               aria-selected={mode === view.id}
               tabIndex={mode === view.id ? 0 : -1}
-              className={cn('flex items-center justify-center gap-1 rounded-md px-2 py-1 text-sm', mode === view.id && 'bg-white shadow-sm', !reduced && 'transition-colors')}
+              className={cn('flex items-center justify-center gap-1 rounded-md px-2 py-1 text-sm dark:text-slate-100', mode === view.id && 'bg-white shadow-sm dark:bg-slate-700', !reduced && 'transition-colors')}
               onClick={() => onModeChange?.(view.id)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -127,7 +127,7 @@ export function PlatformSidebar({
               type="button"
               aria-current={current === item.id ? 'page' : undefined}
               aria-label={item.label}
-              className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm', current === item.id && 'bg-slate-100')}
+              className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100 rtl:flex-row-reverse', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
               onClick={() => onSelect?.(item.id)}
             >
               {item.agent ? <PixelMark /> : <span className="grid h-4 w-4 grid-cols-3 gap-px" aria-hidden>{Array.from({ length: 9 }, (_, i) => <span key={i} className="bg-slate-400" />)}</span>}
@@ -151,7 +151,7 @@ export function PlatformSidebar({
                 type="button"
                 aria-current={current === space.id ? 'page' : undefined}
                 aria-label={`${space.label}${space.status ? `, ${space.status}` : ''}${space.meta ? `, ${space.meta}` : ''}`}
-                className={cn('relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm', current === space.id && 'bg-slate-100')}
+                className={cn('relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100 rtl:flex-row-reverse', current === space.id && 'bg-slate-100 dark:bg-slate-800')}
                 onClick={() => onSelect?.(space.id)}
               >
                 <span className={cn('relative flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br text-xs text-white', GRADIENTS[index % GRADIENTS.length])}>
@@ -170,22 +170,23 @@ export function PlatformSidebar({
           </section>
         ) : null}
         {links.map((link) => (
-          <button key={link.id} type="button" className="block w-full truncate px-2 py-1 text-left text-sm text-slate-500" onClick={link.onClick}>
+          <button key={link.id} type="button" className="block w-full truncate px-2 py-1 text-left text-sm text-slate-500 dark:text-slate-300 rtl:text-right" onClick={link.onClick}>
             {folded ? link.label.slice(0, 1) : link.label}
           </button>
         ))}
       </div>
       {usage && !folded ? (
-        <button type="button" className="m-3 flex items-center gap-3 rounded-lg border p-3 text-left" onClick={usage.onClick}>
+        <button type="button" className="m-3 flex items-center gap-3 rounded-lg border p-3 text-left dark:border-slate-700 rtl:flex-row-reverse rtl:text-right" onClick={usage.onClick}>
           <span
-            className="grid h-10 w-10 place-items-center rounded-full"
+            className="grid h-10 w-10 place-items-center rounded-full rtl:scale-x-[-1]"
             style={{ background: `conic-gradient(${used >= 0.9 ? '#ec4899' : '#2563eb'} ${used * 360}deg, #e2e8f0 0)` }}
             aria-hidden
+            data-ring="usage"
           >
-            <span className="h-6 w-6 rounded-full bg-white" />
+            <span className="h-6 w-6 rounded-full bg-white dark:bg-slate-900" />
           </span>
           <span>
-            <span className="block text-sm font-medium">{usage.label}</span>
+            <span className="block text-sm font-medium dark:text-slate-100">{usage.label}</span>
             <span className="block text-xs text-slate-500">{Math.round(used * 100)}%{usage.detail ? ` · ${usage.detail}` : ''}</span>
           </span>
         </button>

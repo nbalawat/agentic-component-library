@@ -119,7 +119,19 @@ export function AgentRecap({
         </p>
       </div>
       <p className="mt-1 text-sm dark:text-slate-100">{counts.done} done · {counts.needs} need you · {counts.failed} failed</p>
-      <div className="relative mt-3 h-16" aria-hidden>
+      <div
+        className="relative mt-3 h-16"
+        aria-hidden
+        onMouseMove={(event) => {
+          if (!list.length) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          const ratio = box.width ? (event.clientX - box.left) / box.width : 0;
+          const at = start + ratio * (end - start);
+          const nearest = list.reduce((best, eventItem) => (Math.abs(eventItem.at - at) < Math.abs(best.at - at) ? eventItem : best));
+          setHot(nearest.id);
+        }}
+        onMouseLeave={() => setHot(null)}
+      >
         <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <polyline
@@ -146,13 +158,25 @@ export function AgentRecap({
               className={cn(
                 'absolute bottom-0 w-2 rounded-t',
                 event.kind === 'failed' ? 'bg-rose-400' : event.kind === 'needs' ? 'bg-amber-400' : 'bg-emerald-400',
-                hot === event.id && 'ring-2 ring-slate-900',
+                hot === event.id && 'scale-125 ring-2 ring-slate-900',
                 !reduced && 'transition',
               )}
               style={{ left: `${Math.min(98, Math.max(0, left))}%`, height: event.kind === 'failed' ? '70%' : event.kind === 'needs' ? '55%' : '40%' }}
             />
           );
         })}
+        {hot ? (
+          <>
+            <span
+              data-snap={hot}
+              className="absolute inset-y-0 w-px bg-slate-900 dark:bg-slate-100"
+              style={{ left: `${Math.min(98, Math.max(0, ((list.find((event) => event.id === hot)?.at ?? start) - start) / (end - start) * 100))}%` }}
+            />
+            <span className="absolute left-0 top-0 rounded bg-white px-1 text-[10px] text-slate-700 shadow dark:bg-slate-800 dark:text-slate-100">
+              {list.find((event) => event.id === hot)?.title}
+            </span>
+          </>
+        ) : null}
       </div>
       <div className="mt-4 grid gap-3 min-[640px]:grid-cols-3">
         {lanes.map((kind) => {

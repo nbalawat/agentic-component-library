@@ -70,7 +70,7 @@ export function BellGlyph() {
 
 export function FoldButton({ folded, onToggle, name }: { folded: boolean; onToggle: () => void; name: string }) {
   return (
-    <Button variant="ghost" size="sm" aria-label={folded ? `Expand ${name}` : `Collapse ${name}`} aria-pressed={folded} onClick={onToggle}>
+    <Button variant="ghost" size="sm" className="rtl:rotate-180" aria-label={folded ? `Expand ${name}` : `Collapse ${name}`} aria-pressed={folded} onClick={onToggle}>
       {folded ? '»' : '«'}
     </Button>
   );

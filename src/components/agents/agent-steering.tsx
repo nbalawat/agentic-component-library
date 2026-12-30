@@ -48,7 +48,7 @@ export function AgentSteering({
       {agent ? <p className="text-xs text-slate-500">{agent}</p> : null}
       <ol aria-label="Plan" className="mt-3 space-y-2">
         {steps.map((step) => (
-          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} className={cn('rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100', step.status === 'active' && !reduced && 'animate-pulse')}>
+          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} data-landed={step.status === 'active' && (live.startsWith('Applied') || live.startsWith('Interrupted')) ? 'true' : undefined} className={cn('rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100', step.status === 'active' && !reduced && 'animate-pulse', step.status === 'active' && live && !reduced && 'transition-colors duration-500')}>
             <span>{step.status === 'done' ? <span>Done </span> : step.status === 'active' ? <span>Active </span> : null}{step.title}</span>
             {step.notes?.map((note) => <div key={note.id} className={cn('text-xs text-slate-500', !reduced && 'transition-opacity duration-500')}>{note.text}</div>)}
           </li>

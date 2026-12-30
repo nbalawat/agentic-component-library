@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type TokenBudgetProps = {
@@ -29,11 +30,12 @@ export function TokenBudget({ runs, limit = 0, models, title = 'Token Budget', f
   const over = list.filter((run) => limit && run.value > limit).length;
   const shown = (value: number) => (typeof formatTokens === 'function' ? String(formatTokens(value as never) ?? value) : value.toLocaleString());
   const [index, setIndex] = useState<number | null>(null);
+  const reduced = usePrefersReducedMotion();
   const current = index === null ? null : list[index];
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'grow'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{shown(avg)}</p>
@@ -57,7 +59,7 @@ export function TokenBudget({ runs, limit = 0, models, title = 'Token Budget', f
           const color = palette.find((model) => model.id === run.model || model.name === run.model)?.color ?? '#0284c7';
           const overRun = Boolean(limit && run.value > limit);
           return (
-            <span key={run.id} title={`${run.name} ${run.value}`} className={cn('relative w-full max-w-6 flex-1 rounded-t', index !== null && index !== runIndex && 'opacity-40')} style={{ height: `${Math.max(12, (run.value / max) * 100)}%`, background: color }}>
+            <span key={run.id} title={`${run.name} ${run.value}`} className={cn('relative w-full max-w-6 flex-1 rounded-t', index !== null && index !== runIndex && 'opacity-40', !reduced && 'transition-[height] duration-500')} style={{ height: `${Math.max(12, (run.value / max) * 100)}%`, background: color }}>
               {overRun ? <span className="absolute inset-x-0 top-0 rounded-t bg-rose-500" style={{ height: `${((run.value - limit) / run.value) * 100}%` }} /> : null}
             </span>
           );

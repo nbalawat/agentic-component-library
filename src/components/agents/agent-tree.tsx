@@ -42,6 +42,7 @@ function AgentCard({
   reduced,
   activeId,
   parentId,
+  leaveDelay = 0,
 }: {
   agent: TreeAgent;
   depth: number;
@@ -54,6 +55,7 @@ function AgentCard({
   reduced: boolean;
   activeId?: string | null;
   parentId?: string;
+  leaveDelay?: number;
 }) {
   const children = agent.children ?? [];
   const folded = collapsed.has(agent.id);
@@ -73,7 +75,7 @@ function AgentCard({
   }, [folded, reduced, children.length]);
 
   return (
-    <div className={cn('agent-tree-node', depth > 0 && 'agent-tree-child')} data-depth={depth}>
+    <div className={cn('agent-tree-node', depth > 0 && 'agent-tree-child min-[560px]:min-w-0 min-[560px]:max-w-[220px] min-[560px]:flex-1')} data-depth={depth}>
       <div
         role="treeitem"
         data-agent-card={agent.id}
@@ -84,10 +86,14 @@ function AgentCard({
         aria-selected={undefined}
         tabIndex={0}
         className={cn(
-          'w-[220px] rounded-xl border bg-white p-3 shadow-sm dark:bg-slate-900',
+          'flex min-h-[7.5rem] w-[220px] max-w-full min-w-0 flex-col rounded-xl border bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+          depth > 0 && 'min-[560px]:w-full',
           muted && 'opacity-60',
-          !reduced && 'transition-transform',
+          !reduced && 'transition-[transform,opacity] duration-300',
+          leaving && 'pointer-events-none opacity-0',
         )}
+        data-motion={reduced ? 'still' : 'glide'}
+        style={leaveDelay ? { transitionDelay: `${leaveDelay}ms` } : undefined}
         onClick={() => onSelect?.(agent)}
         onKeyDown={(event) => {
           if (!onSelect) return;
@@ -170,12 +176,12 @@ function AgentCard({
           role="group"
           className={cn(
             'agent-tree-children mt-4 flex flex-col gap-3',
-            depth === 0 && 'min-[560px]:flex-row min-[560px]:items-start min-[560px]:justify-center',
-            depth > 0 && 'ml-4',
-            leaving && 'opacity-0 transition-opacity duration-200',
+            depth === 0 && 'min-[560px]:flex-row min-[560px]:items-start min-[560px]:justify-center rtl:min-[560px]:flex-row-reverse',
+            depth > 0 && 'ms-4 max-[559px]:ms-3',
+            leaving && !reduced && 'opacity-0',
           )}
         >
-          {children.map((child) => (
+          {children.map((child, index) => (
             <AgentCard
               key={child.id}
               agent={child}
@@ -189,6 +195,7 @@ function AgentCard({
               reduced={reduced}
               activeId={activeId}
               parentId={agent.id}
+              leaveDelay={leaving && !reduced ? (children.length - 1 - index) * 80 : 0}
             />
           ))}
         </div>
@@ -221,7 +228,8 @@ export function AgentTree({
   const live = `${totals.agents} agents${totals.running ? ` ${totals.running} running` : ''}${totals.waiting ? ` ${totals.waiting} needs you` : ''}${totals.failed ? ` ${totals.failed} failed` : ''} ${formatCost(totals.cost, formatCostProp)}`;
   const format = (amount: number) => formatCost(amount, formatCostProp);
   const treeRef = useRef<HTMLDivElement>(null);
-  const [links, setLinks] = useState<{ d: string; muted: boolean }[]>([]);
+  const places = useRef<Map<string, DOMRect>>(new Map());
+  const [links, setLinks] = useState<{ key: string; d: string; muted: boolean; fresh: boolean }[]>([]);
 
   useLayoutEffect(() => {
     const node = treeRef.current;
@@ -229,25 +237,49 @@ export function AgentTree({
     const measure = () => {
       const box = node.getBoundingClientRect();
       const cards = [...node.querySelectorAll<HTMLElement>('[data-agent-card]')];
-      const next: { d: string; muted: boolean }[] = [];
+      const next: { key: string; d: string; muted: boolean; fresh: boolean }[] = [];
       for (const card of cards) {
+        const id = card.dataset.agentCard ?? '';
+        const previous = places.current.get(id);
+        const current = card.getBoundingClientRect();
+        if (previous && !reduced && (previous.left !== current.left || previous.top !== current.top)) {
+          const dx = previous.left - current.left;
+          const dy = previous.top - current.top;
+          card.dataset.glide = 'from';
+          card.style.transform = `translate(${dx}px, ${dy}px)`;
+          requestAnimationFrame(() => {
+            card.style.transition = 'transform 300ms';
+            card.style.transform = '';
+            card.dataset.glide = 'to';
+          });
+        }
+        places.current.set(id, current);
         const parentId = card.dataset.parent;
         if (!parentId) continue;
         const parent = node.querySelector<HTMLElement>(`[data-agent-card="${parentId}"]`);
         if (!parent) continue;
         const from = parent.getBoundingClientRect();
-        const to = card.getBoundingClientRect();
+        const to = current;
         const x1 = from.left + from.width / 2 - box.left + node.scrollLeft;
         const y1 = from.bottom - box.top + node.scrollTop;
         const x2 = to.left + to.width / 2 - box.left + node.scrollLeft;
         const y2 = to.top - box.top + node.scrollTop;
         const mid = (y1 + y2) / 2;
+        const key = `${parentId}-${id}`;
         next.push({
+          key,
           d: `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`,
           muted: card.dataset.muted === 'true',
+          fresh: !places.current.has(`link:${key}`),
         });
+        places.current.set(`link:${key}`, current);
       }
       setLinks(next);
+      if (!reduced) {
+        window.setTimeout(() => {
+          setLinks((current) => current.map((link) => ({ ...link, fresh: false })));
+        }, 520);
+      }
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -257,7 +289,7 @@ export function AgentTree({
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [root, folded, clock]);
+  }, [root, folded, clock, reduced]);
 
   const setFolded = (next: string[]) => {
     if (collapsed === undefined) setInternal(next);
@@ -291,15 +323,26 @@ export function AgentTree({
   const answers: ResolveAction[] = active?.status === 'failed' ? ['dismiss', 'retry'] : ['approve', 'reject'];
 
   return (
-    <section className={cn('rounded-2xl border bg-slate-50 p-4 dark:bg-slate-950', className)}>
+    <section className={cn('rounded-2xl border bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100', className)}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
         <h2 className="font-semibold">{title}</h2>
         <div className="text-slate-500" aria-live="polite">{live}</div>
       </div>
       <div ref={treeRef} role="tree" aria-label={title} className="relative overflow-x-auto">
         <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" data-connectors="measured">
-          {links.map((link, index) => (
-            <path key={index} d={link.d} fill="none" stroke={link.muted ? '#cbd5e1' : '#94a3b8'} strokeWidth="1.5" className={reduced ? undefined : 'transition-[d] duration-300'} />
+          {links.map((link) => (
+            <path
+              key={link.key}
+              d={link.d}
+              fill="none"
+              stroke={link.muted ? '#cbd5e1' : '#64748b'}
+              strokeWidth="1.5"
+              pathLength={1}
+              strokeDasharray={1}
+              strokeDashoffset={reduced || !link.fresh ? 0 : 1}
+              data-draw={reduced || !link.fresh ? 'settled' : 'in'}
+              className={reduced ? undefined : 'transition-[stroke-dashoffset,d] duration-500'}
+            />
           ))}
         </svg>
         <AgentCard

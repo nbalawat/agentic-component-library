@@ -69,7 +69,7 @@ export function AgentLanes({
                 const width = Math.max(8, ((((task.end ?? clock) - task.start) / span) * 100));
                 const open = openId === task.id;
                 return (
-                  <li key={task.id} className={cn('absolute top-2 min-w-[9.5rem]', left < 4 && 'opacity-40')} style={{ left: `${Math.min(left, 62)}%`, width: `${Math.min(Math.max(width, 28), 100 - Math.min(left, 62))}%` }}>
+                  <li key={task.id} className={cn('absolute top-2 min-w-[9.5rem]', left < 4 && 'opacity-40', !reduced && 'transition-[left,width,opacity] duration-500')} style={{ left: `${Math.min(left, 62)}%`, width: `${Math.min(Math.max(width, 28), 100 - Math.min(left, 62))}%` }} data-clock={reduced ? 'still' : 'slide'}>
                     <button
                       type="button"
                       ref={(node) => { buttons.current[task.id] = node; }}
@@ -120,7 +120,14 @@ export function AgentLanes({
                         </div>
                       </div>
                     ) : null}
-                    {task.handoffTo ? <span className="sr-only">Hands off to {task.handoffTo}</span> : null}
+                    {task.handoffTo ? (
+                      <>
+                        <span className="sr-only">Hands off to {task.handoffTo}</span>
+                        <svg aria-hidden data-handoff={task.handoffTo} className="pointer-events-none absolute left-full top-3 h-8 w-10 overflow-visible">
+                          <path d="M 0 8 C 16 8, 16 24, 36 24" fill="none" stroke="#38bdf8" strokeWidth="1.5" className={reduced ? undefined : 'transition-all'} />
+                        </svg>
+                      </>
+                    ) : null}
                   </li>
                 );
               })}

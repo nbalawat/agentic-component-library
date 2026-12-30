@@ -100,6 +100,12 @@ export function ChatComposer({
       setMentionOpen(false);
       return;
     }
+    if (event.key === 'Escape' && recording) {
+      event.preventDefault();
+      setRecording(false);
+      setHeard('');
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       send();
@@ -141,7 +147,7 @@ export function ChatComposer({
       <div className="p-3" onClick={(event) => (event.currentTarget.querySelector('textarea') as HTMLTextAreaElement | null)?.focus()}>
         <textarea
           aria-label={placeholder}
-          className="min-h-20 w-full resize-none bg-transparent text-[13px] outline-none"
+          className={cn('min-h-20 w-full resize-none bg-transparent text-[13px] outline-none', recording && 'text-slate-400')}
           placeholder={placeholder}
           value={recording ? heard || dictation : value}
           onChange={(event) => {
@@ -260,11 +266,21 @@ export function ChatComposer({
           <Button type="button" variant="ghost" size="sm" aria-pressed={recording} onClick={() => { setRecording((value) => !value); setHeard(recording ? '' : dictation); }}>
             {recording ? 'Stop' : 'Record'}
           </Button>
+          {recording ? (
+            <>
+              <span role="status" className="text-xs text-slate-500">Recording</span>
+              <span aria-hidden data-trace="recording" className="flex h-4 items-end gap-px">
+                {Array.from({ length: 14 }, (_, index) => (
+                  <span key={index} className="w-0.5 rounded-full bg-slate-400" style={{ height: `${4 + ((index * 3) % 10)}px` }} />
+                ))}
+              </span>
+            </>
+          ) : null}
           <Button type="submit" size="sm" className="ml-auto">Send</Button>
         </div>
       </div>
       {tray ? (
-        <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
           {folders.length ? (
             <div className="relative min-w-0">
               <button type="button" className="max-w-[10rem] truncate" aria-expanded={open === 'folder'} aria-haspopup="listbox" onClick={() => setOpen(open === 'folder' ? null : 'folder')}>

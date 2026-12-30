@@ -77,7 +77,7 @@ export function MissionTimeline({
   );
 
   return (
-    <section aria-label={title} className={cn('space-y-4', className)}>
+    <section aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         <FilterRadios value={current} counts={counts} onChange={setFilter} />

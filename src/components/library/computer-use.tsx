@@ -94,8 +94,9 @@ export function ComputerUse({
               aria-hidden
               className={cn('pointer-events-none absolute', !reduced && 'transition-all duration-500')}
               style={{ left: `${cursorLeft}%`, top: `${cursorTop}%` }}
+              data-cursor={reduced ? 'still' : 'glide'}
             >
-              <span className="block h-4 w-4 rounded-full border-2 border-white bg-sky-600 shadow" />
+              <span className={cn('block h-4 w-4 rounded-full border-2 border-white bg-sky-600 shadow', status === 'running' && !reduced && 'animate-pulse')} data-press={status === 'running' && !reduced ? 'true' : 'false'} />
               <span className="absolute left-4 top-3 whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[10px] text-white">{who}</span>
             </span>
           ) : null}

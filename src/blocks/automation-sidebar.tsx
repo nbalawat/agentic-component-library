@@ -62,8 +62,8 @@ export function AutomationSidebar({
   const items = uniqueById(flows?.items);
 
   return (
-    <SidebarShell name={workspace.name} folded={folded} className={className}>
-      <div className="flex items-center gap-2 border-b p-3">
+    <SidebarShell name={workspace.name} folded={folded} className={cn('rtl:text-right', className)}>
+      <div className="flex items-center gap-2 border-b p-3 rtl:flex-row-reverse">
         <button type="button" className="flex min-w-0 flex-1 items-baseline gap-1 truncate text-left text-sm font-semibold dark:text-slate-100" onClick={workspace.onSwitch} title={workspace.name}>
           <span className="truncate">{folded ? workspace.name.slice(0, 1) : workspace.name}</span>
           {!folded && workspace.plan ? <span className="min-w-0 truncate text-xs font-normal text-slate-500">{workspace.plan}</span> : null}
@@ -83,7 +83,7 @@ export function AutomationSidebar({
               aria-current={current === item.id ? 'page' : undefined}
               aria-label={item.live ? `${item.label}, running now` : item.label}
               title={item.label}
-              className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
+              className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100 rtl:flex-row-reverse', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
               onClick={() => onSelect?.(item.id)}
             >
               <span className="h-4 w-4 rounded bg-slate-200" aria-hidden />
@@ -111,7 +111,7 @@ export function AutomationSidebar({
                 className={cn('w-full rounded-md px-2 py-1.5 text-left text-sm dark:text-slate-100', current === flow.id && 'bg-slate-100 dark:bg-slate-800', flow.paused && 'opacity-60')}
                 onClick={() => onSelect?.(flow.id)}
               >
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 rtl:flex-row-reverse">
                   {flow.agent ? <PixelMark busy={Boolean(flow.agent.busy && !reduced)} /> : (
                     <span className="flex items-center">
                       {(flow.apps ?? []).slice(0, 2).map((app, index) => (

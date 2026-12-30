@@ -260,7 +260,7 @@ export function BlocksGallery() {
               <button
                 key={block.slug}
                 type="button"
-                className={`shrink-0 rounded px-2 py-1 text-left text-sm lg:block lg:w-full ${block.slug === slug ? 'bg-blue-50 text-blue-700' : ''}`}
+                className={`shrink-0 rounded px-2 py-1 text-left text-sm lg:block lg:w-full ${block.slug === slug ? 'bg-blue-50 text-blue-700 dark:bg-slate-800 dark:text-blue-200' : 'dark:text-slate-200'}`}
                 onClick={() => { setSlug(block.slug); setSearchOpen(false); setNotice('Pick a block and use it. Actions update this page.'); }}
               >
                 {block.name}

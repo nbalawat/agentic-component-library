@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 
 export type RunWindowProps = {
   range?: unknown;
@@ -37,6 +38,7 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
   const nowMin = toMinutes(now);
   const span = Math.max(1, toBound - fromBound);
   const who = agent && typeof agent === 'object' ? String((agent as { name?: string }).name ?? '') : '';
+  const reduced = usePrefersReducedMotion();
   const move = (nextStart: number, nextEnd: number) => {
     const snappedStart = Math.round(nextStart / step) * step;
     const snappedEnd = Math.round(nextEnd / step) * step;
@@ -45,13 +47,13 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
     onChange?.(snappedStart, snappedEnd);
   };
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'glide'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
       <div className="relative mt-3 h-10 rounded-lg bg-slate-50">
-        <span className="absolute top-2 h-6 rounded-md bg-sky-200" style={{ left: `${((from - fromBound) / span) * 100}%`, width: `${((currentEnd - from) / span) * 100}%` }} />
+        <span className={cn('absolute top-2 h-6 rounded-md bg-sky-200', !reduced && 'transition-[left,width] duration-300')} style={{ left: `${((from - fromBound) / span) * 100}%`, width: `${((currentEnd - from) / span) * 100}%` }} />
         <span className="absolute top-0 h-10 w-px bg-slate-900" style={{ left: `${((nowMin - fromBound) / span) * 100}%` }} aria-hidden />
         <button
           type="button"

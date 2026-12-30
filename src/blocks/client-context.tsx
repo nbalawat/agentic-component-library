@@ -76,15 +76,18 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
   const [openKpi, setOpenKpi] = useState<string | null>(null);
   const [openReport, setOpenReport] = useState<string | null>(null);
   const [openFinance, setOpenFinance] = useState<string | null>(null);
+  const [added, setAdded] = useState<Record<string, ContextEntry[]>>({});
   const client = clients.find((item) => item.id === clientId) ?? clients[0];
   const entries = useMemo(
-    () =>
-      (client?.context ?? []).filter((entry) => {
+    () => {
+      const local = (added[client?.id ?? ''] ?? []).filter((entry) => !(client?.context ?? []).some((item) => item.text === entry.text));
+      return [...local, ...(client?.context ?? [])].filter((entry) => {
         const matchesKind = kind === 'all' || entry.kind === kind;
         const hay = `${entry.text} ${entry.author ?? ''} ${(entry.files ?? []).map((file) => file.name).join(' ')}`.toLowerCase();
         return matchesKind && hay.includes(query.toLowerCase());
-      }),
-    [client, query, kind],
+      });
+    },
+    [added, client, query, kind],
   );
   const mentionQuery = draft.includes('@') ? draft.slice(draft.lastIndexOf('@') + 1).toLowerCase() : '';
   const mentions = (client?.reports ?? []).filter((report) => report.name.toLowerCase().includes(mentionQuery));
@@ -92,6 +95,10 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
   const add = () => {
     if (!client || !draft.trim()) return;
     onAddContext?.(client.id, draft.trim(), files);
+    setAdded((current) => ({
+      ...current,
+      [client.id]: [{ id: `local-${Date.now()}`, kind: 'note', text: draft.trim(), author: me.name }, ...(current[client.id] ?? [])],
+    }));
     setDraft('');
     setFiles([]);
     setMentionOpen(false);
@@ -105,7 +112,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
 
   return (
     <Card
-      className={cn('p-4', className)}
+      className={cn('p-4 dark:text-slate-100', className)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') closeMenus();
       }}

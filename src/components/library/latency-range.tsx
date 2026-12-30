@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type LatencyRangeProps = {
@@ -23,11 +24,12 @@ export function LatencyRange({ points, target, title = 'Latency Range', formatMs
   const max = Math.max(1, target ?? 0, ...list.map((point) => point.p95));
   const shown = (value: number) => (typeof formatMs === 'function' ? String(formatMs(value as never) ?? value) : `${value} ms`);
   const [index, setIndex] = useState<number | null>(null);
+  const reduced = usePrefersReducedMotion();
   const current = index === null ? latest : list[index];
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'grow'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{current ? shown(current.value) : '—'}</p>
@@ -49,8 +51,8 @@ export function LatencyRange({ points, target, title = 'Latency Range', formatMs
         {target ? <span className="pointer-events-none absolute inset-x-0 border-t border-dashed border-rose-400" style={{ bottom: `${(target / max) * 100}%` }} /> : null}
         {list.map((point, pointIndex) => (
           <span key={point.name} className={cn('relative flex h-full w-full max-w-6 flex-1 items-end justify-center', index !== null && index !== pointIndex && 'opacity-40')}>
-            <span className={cn('w-1.5 rounded-full', target && point.p95 > target ? 'bg-rose-400' : 'bg-indigo-300')} style={{ height: `${(point.p95 / max) * 100}%` }} />
-            <span className="absolute bottom-0 w-2.5 rounded-full bg-indigo-600" style={{ height: `${(point.p50 / max) * 100}%` }} />
+            <span className={cn('w-1.5 rounded-full', target && point.p95 > target ? 'bg-rose-400' : 'bg-indigo-300', !reduced && 'transition-[height] duration-500')} style={{ height: `${(point.p95 / max) * 100}%` }} />
+            <span className={cn('absolute bottom-0 w-2.5 rounded-full bg-indigo-600', !reduced && 'transition-[height] duration-500')} style={{ height: `${(point.p50 / max) * 100}%` }} />
           </span>
         ))}
       </div>

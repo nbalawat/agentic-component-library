@@ -72,7 +72,8 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShi
                   type="button"
                   aria-label={label}
                   aria-describedby={focus === run.id ? `run-card-${run.id}` : undefined}
-                  className={cn('grid w-full grid-cols-[120px_1fr_auto] items-center gap-2 text-left text-sm', focus && focus !== run.id && 'opacity-50')}
+                  data-fade={focus && focus !== run.id ? 'true' : 'false'}
+                  className={cn('grid w-full grid-cols-[120px_1fr_auto] items-center gap-2 text-left text-sm transition-opacity', focus && focus !== run.id && 'opacity-50')}
                   onFocus={() => setFocus(run.id)}
                   onMouseEnter={() => setFocus(run.id)}
                   onClick={() => onOpen?.(run.id)}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type ToolActivityProps = {
@@ -32,11 +33,12 @@ export function ToolActivity({ tools, days, title = 'Tool Activity', unit = 'cal
   const today = dayRows[dayRows.length - 1]?.total ?? 0;
   const max = Math.max(1, ...dayRows.flatMap((day) => day.counts));
   const [cursor, setCursor] = useState<{ day: number; tool: number } | null>(null);
+  const reduced = usePrefersReducedMotion();
   const current = cursor && dayRows[cursor.day] ? `${list[cursor.tool]?.name ?? 'Tool'}, ${dayRows[cursor.day].label}, ${dayRows[cursor.day].counts[cursor.tool] ?? 0} ${unit}` : `${dayRows.length} days, ${list.length} tools`;
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'wave'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         <div className="flex items-center gap-2">
           <p className="text-sm tabular-nums">Today · {today.toLocaleString()} {unit}</p>
           {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}

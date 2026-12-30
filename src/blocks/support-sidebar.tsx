@@ -3,6 +3,7 @@ import { Avatar } from '../components/library/avatar';
 import { Badge } from '../components/library/badge';
 import { Button } from '../components/library/button';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 import { FoldButton, inertProps, PixelMark, SearchGlyph, SidebarShell, uniqueById, useFold, UserFoot } from './shared';
 
 export type SupportItem = {
@@ -44,6 +45,7 @@ function ItemButton({
   onSelect?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(item.defaultOpen ?? true);
+  const reduced = usePrefersReducedMotion();
   const children = uniqueById(item.children);
   const presence = item.person?.presence;
   return (
@@ -53,10 +55,10 @@ function ItemButton({
           type="button"
           aria-current={current === item.id ? 'page' : undefined}
           aria-label={`${item.label}${item.dot ? ', unread' : ''}${presence ? `, ${presence}` : ''}`}
-          className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
+          className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100 rtl:flex-row-reverse', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
           onClick={() => onSelect?.(item.id)}
         >
-          {item.agent ? <PixelMark busy={item.agent.busy} /> : item.person ? <Avatar name={item.label} src={item.person.avatar} size={20} status={presence === 'online' ? 'online' : presence === 'away' ? 'busy' : 'offline'} /> : <span className="grid h-4 w-4 place-items-center rounded bg-slate-200 text-[9px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100" aria-hidden>{item.label.slice(0, 1)}</span>}
+          {item.agent ? <PixelMark busy={Boolean(item.agent.busy && !reduced)} /> : item.person ? <Avatar name={item.label} src={item.person.avatar} size={20} status={presence === 'online' ? 'online' : presence === 'away' ? 'busy' : 'offline'} /> : <span className="grid h-4 w-4 place-items-center rounded bg-slate-200 text-[9px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100" aria-hidden>{item.label.slice(0, 1)}</span>}
           {folded ? null : <span className="flex-1 truncate text-left">{item.label}</span>}
           {!folded && item.badge !== undefined ? <Badge>{String(item.badge)}</Badge> : null}
           {!folded && item.meta !== undefined ? <span className="text-xs text-slate-500">{item.meta}</span> : null}
@@ -68,7 +70,7 @@ function ItemButton({
         ) : null}
       </div>
       {children.length ? (
-        <div hidden={!open} className={cn('ml-3', !open && 'hidden')}>
+        <div hidden={!open} className={cn('ms-3', !open && 'hidden')}>
           {children.map((child) => (
             <ItemButton key={child.id} item={child} current={current} folded={folded} onSelect={onSelect} />
           ))}
@@ -104,8 +106,8 @@ export function SupportSidebar({
   const total = Math.max(1, onTime + atRisk + breached);
 
   return (
-    <SidebarShell name={workspace.name} folded={folded} className={className}>
-      <div className="flex items-center gap-2 border-b p-3">
+    <SidebarShell name={workspace.name} folded={folded} className={cn('rtl:text-right', className)}>
+      <div className="flex items-center gap-2 border-b p-3 rtl:flex-row-reverse">
         <div className="min-w-0 flex-1 truncate text-sm font-semibold dark:text-slate-100">{folded ? workspace.name.slice(0, 1) : workspace.name}</div>
         {onSearch && !folded ? <Button variant="ghost" size="sm" aria-label="Search" onClick={onSearch}><SearchGlyph /></Button> : null}
         <FoldButton folded={folded} name={workspace.name} onToggle={() => setFolded(!folded)} />

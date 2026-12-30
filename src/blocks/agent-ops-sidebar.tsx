@@ -67,8 +67,8 @@ export function AgentOpsSidebar({
   const max = Math.max(1, ...hours);
 
   return (
-    <SidebarShell name={workspace.name} folded={folded} className={className}>
-      <div className="flex items-center gap-2 border-b p-3">
+    <SidebarShell name={workspace.name} folded={folded} className={cn('rtl:text-right', className)}>
+      <div className="flex items-center gap-2 border-b p-3 rtl:flex-row-reverse">
         {workspace.onSwitch ? (
           <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-semibold dark:text-slate-100" onClick={workspace.onSwitch}>
             {workspace.name}
@@ -113,7 +113,7 @@ export function AgentOpsSidebar({
           ) : null}
           {pinned.map((agent) => (
             <div key={agent.id} className={cn('rounded-lg border p-2 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none dark:border-slate-700', !agent.on && 'opacity-70')}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 rtl:flex-row-reverse">
                 <button
                   type="button"
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"

@@ -22,6 +22,7 @@ export const Card = forwardRef<HTMLElement, CardProps>(function Card(
         selected && 'border-slate-400 bg-slate-50 dark:bg-slate-800',
         className,
       ),
+      ...(selected ? { 'aria-current': 'true' } : {}),
       ...props,
     },
     children,

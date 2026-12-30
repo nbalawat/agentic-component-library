@@ -172,7 +172,7 @@ export function ChatComposer({
         {mentionOpen && mentionHits.length ? (
           <ul role="listbox" aria-label="Agents to name" className="mt-2 rounded-md border bg-white p-1 shadow">
             {mentionHits.map((item) => (
-              <li key={item.id}>
+                  <li key={item.id} role="presentation">
                 <button
                   type="button"
                   role="option"
@@ -191,13 +191,13 @@ export function ChatComposer({
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Button type="button" variant="secondary" size="sm" aria-label="Add" aria-expanded={open === 'plus'} aria-haspopup="menu" aria-activedescendant={open === 'plus' ? `plus-${PLUS_ITEMS[active]?.id}` : undefined} onClick={() => { setOpen(open === 'plus' ? null : 'plus'); setActive(0); }} onKeyDown={(event) => { if (event.key === 'Tab' && open === 'plus') close(); if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen('plus'); } }}>
+            <Button type="button" variant="secondary" size="sm" aria-label="Add" aria-expanded={open === 'plus'} aria-haspopup="menu" aria-controls="composer-add-menu" onClick={() => { setOpen(open === 'plus' ? null : 'plus'); setActive(0); }} onKeyDown={(event) => { if (event.key === 'Tab' && open === 'plus') close(); if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen('plus'); } }}>
               +
             </Button>
             {open === 'plus' ? (
-              <ul role="menu" aria-label="Add" className="absolute bottom-9 left-0 z-10 min-w-48 rounded-md border bg-white p-1 shadow" onKeyDown={(event) => menuKey(event, PLUS_ITEMS.length, (index) => { onAttach?.(PLUS_ITEMS[index].id); close(); })}>
+              <ul id="composer-add-menu" role="menu" tabIndex={0} aria-label="Add" aria-activedescendant={`plus-${PLUS_ITEMS[active]?.id}`} className="absolute bottom-9 left-0 z-10 min-w-48 rounded-md border bg-white p-1 shadow" onKeyDown={(event) => menuKey(event, PLUS_ITEMS.length, (index) => { onAttach?.(PLUS_ITEMS[index].id); close(); })}>
                 {PLUS_ITEMS.map((item, index) => (
-                  <li key={item.id}>
+                  <li key={item.id} role="presentation">
                     <button id={`plus-${item.id}`} type="button" role="menuitem" tabIndex={-1} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { onAttach?.(item.id); close(); }}>
                       {item.label}
                     </button>
@@ -211,9 +211,11 @@ export function ChatComposer({
               type="button"
               variant="secondary"
               size="sm"
+              role="combobox"
               aria-label="Model"
               aria-expanded={open === 'model'}
               aria-haspopup="listbox"
+              aria-controls="composer-model-list"
               aria-activedescendant={open === 'model' ? `model-${models[active]?.id}` : undefined}
               onClick={() => { setOpen(open === 'model' ? null : 'model'); setActive(Math.max(0, models.findIndex((item) => item.id === model))); }}
               onKeyDown={(event) => {
@@ -227,7 +229,7 @@ export function ChatComposer({
               {modelName}
             </Button>
             {open === 'model' ? (
-              <ul ref={modelList} role="listbox" tabIndex={0} aria-label="Model" className="absolute bottom-9 left-0 z-10 min-w-40 rounded-md border bg-white p-1 shadow" onKeyDown={(event) => menuKey(event, models.length, (index) => {
+              <ul ref={modelList} id="composer-model-list" role="listbox" tabIndex={0} aria-label="Model" aria-activedescendant={`model-${models[active]?.id}`} className="absolute bottom-9 left-0 z-10 min-w-40 rounded-md border bg-white p-1 shadow" onKeyDown={(event) => menuKey(event, models.length, (index) => {
                 const next = models[index];
                 setModel(next.id);
                 onModelChange?.(next);
@@ -235,7 +237,7 @@ export function ChatComposer({
                 close();
               })}>
                 {models.map((item, index) => (
-                  <li key={item.id}>
+                  <li key={item.id} role="presentation">
                     <button id={`model-${item.id}`} type="button" role="option" tabIndex={-1} aria-selected={item.id === model} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { setModel(item.id); onModelChange?.(item); setLive(`${item.name} selected`); close(); }}>
                       {item.name}
                     </button>
@@ -266,16 +268,16 @@ export function ChatComposer({
                 close();
               })}>
                 {([['ask', 'Request approval'], ['auto', 'Approve for me'], ['full', 'Full access']] as const).map(([id, label], index) => (
-                  <li key={id}>
+                  <li key={id} role="presentation">
                     <button type="button" role="option" aria-selected={mode === id} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { setMode(id); onApprovalChange?.(id); setLive(`${label} selected`); close(); }}>
                       {label}
                     </button>
                   </li>
                 ))}
-                <li>
-                  <button type="button" className="block w-full px-2 py-1 text-left text-xs text-slate-500" onClick={() => onLearnMore?.()}>Learn more</button>
-                </li>
               </ul>
+            ) : null}
+            {open === 'approval' ? (
+              <button type="button" className="mt-1 block w-full px-2 py-1 text-left text-xs text-slate-500" onClick={() => onLearnMore?.()}>Learn more</button>
             ) : null}
           </div>
           <Button type="button" variant="ghost" size="sm" aria-pressed={recording} onClick={() => { setRecording((value) => !value); setHeard(recording ? '' : dictation); }}>
@@ -304,7 +306,7 @@ export function ChatComposer({
               {open === 'folder' ? (
                 <ul role="listbox" aria-label="Folders" className="absolute bottom-7 left-0 z-10 min-w-40 rounded-md border bg-white p-1 shadow">
                   {folders.map((item) => (
-                    <li key={item}>
+                    <li key={item} role="presentation">
                       <button type="button" role="option" aria-selected={pickedFolder === item} className="block w-full rounded px-2 py-1 text-left" onClick={() => {
                         const next = pickedFolder === item ? null : item;
                         setPickedFolder(next);
@@ -329,7 +331,7 @@ export function ChatComposer({
                 {apps.map((app) => {
                   const on = connected.includes(app.id);
                   return (
-                    <li key={app.id}>
+                    <li key={app.id} role="presentation">
                       <button
                         type="button"
                         role="menuitemcheckbox"

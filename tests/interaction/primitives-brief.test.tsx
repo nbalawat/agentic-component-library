@@ -83,9 +83,9 @@ describe('composed primitives against the family brief', () => {
   it('Chat Composer points aria-activedescendant at the highlighted model', async () => {
     const user = userEvent.setup();
     render(<ChatComposer models={[{ id: 'auto', name: 'Auto' }, { id: 'opus', name: 'Opus' }]} />);
-    await user.click(screen.getByRole('button', { name: 'Model' }));
-    expect(screen.getByRole('button', { name: 'Model' })).toHaveAttribute('aria-activedescendant', 'model-auto');
+    await user.click(screen.getByRole('combobox', { name: 'Model' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('aria-activedescendant', 'model-auto');
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('button', { name: 'Model' })).toHaveAttribute('aria-activedescendant', 'model-opus');
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('aria-activedescendant', 'model-opus');
   });
 });

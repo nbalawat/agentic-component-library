@@ -139,7 +139,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
           {switcher ? (
             <ul role="listbox" aria-label="Clients" className="absolute z-10 mt-1 min-w-48 rounded-md border bg-white p-1 shadow">
               {clients.map((item) => (
-                <li key={item.id}>
+                <li key={item.id} role="presentation">
                   <button
                     type="button"
                     role="option"
@@ -297,7 +297,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
                 {filterOpen ? (
                   <ul role="listbox" aria-label="Context filter" className="absolute right-0 z-10 mt-1 min-w-36 rounded-md border bg-white p-1 shadow">
                     {(['all', 'note', 'report', 'files', 'integration'] as const).map((id) => (
-                      <li key={id}>
+                      <li key={id} role="presentation">
                         <button
                           type="button"
                           role="option"
@@ -366,7 +366,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
               {mentionOpen && mentions.length ? (
                 <ul role="listbox" aria-label="Report mentions" className="absolute z-10 mt-1 w-full rounded-md border bg-white p-1 shadow">
                   {mentions.map((report) => (
-                    <li key={report.id}>
+                    <li key={report.id} role="presentation">
                       <button
                         type="button"
                         role="option"

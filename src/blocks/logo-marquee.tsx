@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { cn } from '../lib/cn';
 import { useContainerWidth } from '../lib/container';
@@ -150,11 +150,13 @@ export function LogoMarquee({
   const { ref, width } = useContainerWidth<HTMLElement>();
   const fittedGap = width > 0 && width < 480 ? Math.round(gap * 0.6) : gap;
   const pausers = useRef<Array<(paused: boolean) => void>>([]);
+  const [paused, setPaused] = useState(false);
   if (!logos.length) return null;
   const rowSets = rows === 2 ? [logos.filter((_, index) => index % 2 === 0), logos.filter((_, index) => index % 2 === 1)] : [logos];
-  const pauseStrip = (paused: boolean) => {
-    if (paused && !pauseOnHover) return;
-    pausers.current.forEach((pause) => pause(paused));
+  const pauseStrip = (next: boolean) => {
+    if (next && !pauseOnHover) return;
+    setPaused(next);
+    pausers.current.forEach((pause) => pause(next));
   };
 
   return (
@@ -162,6 +164,7 @@ export function LogoMarquee({
       ref={ref}
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
+      data-paused={paused ? 'true' : 'false'}
       className={cn('relative space-y-4 overflow-hidden py-4 dark:text-slate-100', className)}
       style={{ maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)' }}
       onMouseEnter={() => pauseStrip(true)}

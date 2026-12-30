@@ -45,8 +45,8 @@ describe('composed components against the family brief', () => {
     const onSend = vi.fn();
     const onModelChange = vi.fn();
     render(<ChatComposer onSend={onSend} onModelChange={onModelChange} models={[{ id: 'auto', name: 'Auto' }, { id: 'opus', name: 'Opus' }]} />);
-    await user.click(screen.getByRole('button', { name: 'Model' }));
-    expect(screen.getByRole('button', { name: 'Model' })).toHaveAttribute('aria-activedescendant');
+    await user.click(screen.getByRole('combobox', { name: 'Model' }));
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('aria-activedescendant');
     await user.click(screen.getByRole('option', { name: 'Opus' }));
     expect(onModelChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'opus' }));
     await user.type(screen.getByRole('textbox', { name: 'Start by typing...' }), 'Ship it{Enter}');

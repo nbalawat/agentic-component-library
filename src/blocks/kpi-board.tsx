@@ -94,7 +94,7 @@ function Picker({
           }}
         >
           {options.map((item, index) => (
-            <li key={item.id}>
+            <li key={item.id} role="presentation">
               <button type="button" role="option" aria-selected={item.id === value} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => pick(item.id)}>
                 {item.label}
               </button>

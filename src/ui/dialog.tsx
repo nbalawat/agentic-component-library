@@ -17,6 +17,8 @@ type DialogProps = {
   closeLabel?: string;
   size?: 'sm' | 'md' | 'lg';
   initialFocus?: string;
+  role?: 'dialog' | 'alertdialog';
+  contained?: boolean;
 };
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -36,6 +38,8 @@ export function Dialog({
   closeLabel = 'Close',
   size = 'md',
   initialFocus,
+  role = 'dialog',
+  contained = false,
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -55,7 +59,8 @@ export function Dialog({
     }
     const previous = document.activeElement as HTMLElement | null;
     if (!dialog.open) {
-      if (typeof dialog.showModal === 'function') dialog.showModal();
+      if (contained) dialog.setAttribute('open', '');
+      else if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
     }
     const body = dialog.querySelector<HTMLElement>('[data-dialog-body]');
@@ -95,15 +100,19 @@ export function Dialog({
       if (dialog.open) dialog.close();
       previous?.focus();
     };
-  }, [open, onClose, onOpenChange, initialFocus]);
+  }, [open, onClose, onOpenChange, initialFocus, contained]);
 
   if (!open) return null;
   return (
     <Portal>
       <dialog
         ref={dialogRef}
+        role={role}
+        aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descId : undefined}
+        data-contained={contained ? 'true' : undefined}
+        data-motion={reduced ? 'still' : 'rise'}
         className={cn(
           'fixed inset-0 z-50 m-0 grid max-h-none max-w-none place-items-end bg-black/40 p-0 text-inherit backdrop:bg-black/40 sm:place-items-center sm:p-4',
           !reduced && 'dialog-rise',
@@ -152,9 +161,9 @@ export function AlertDialog({
   busy?: boolean;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title={title} description={description} closeOnBackdrop={false} closeButton={false} size="sm">
-      <div role="alertdialog" aria-label={title} className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={onClose}>{cancelLabel}</button>
+    <Dialog open={open} onClose={onClose} title={title} description={description} closeOnBackdrop={false} closeButton={false} size="sm" role="alertdialog" initialFocus="[data-safe]">
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" data-safe className="rounded-md border px-3 py-1.5 text-sm" onClick={onClose}>{cancelLabel}</button>
         <button type="button" className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white" aria-busy={busy || undefined} onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </Dialog>

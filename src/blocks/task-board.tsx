@@ -110,11 +110,11 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
                 if (event.key === 'Escape') { event.preventDefault(); setFilterOpen(false); }
               }}
             >
-              <li>
+              <li role="presentation">
                 <button type="button" role="option" aria-selected={!labelFilter} className={cn('block w-full rounded px-2 py-1 text-left text-sm', filterIndex === 0 && 'bg-slate-100')} onClick={() => { setLabelFilter(null); setFilterOpen(false); }}>All labels</button>
               </li>
               {labels.map((label, index) => (
-                <li key={label.id}>
+                <li key={label.id} role="presentation">
                   <button type="button" role="option" aria-selected={labelFilter === label.id} className={cn('block w-full rounded px-2 py-1 text-left text-sm', filterIndex === index + 1 && 'bg-slate-100')} onClick={() => { setLabelFilter(label.id); setFilterOpen(false); }}>{label.label}</button>
                 </li>
               ))}

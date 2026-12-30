@@ -90,7 +90,7 @@ export function StatCard({
         <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums" aria-hidden={loading || undefined}>
           {loading ? '…' : React.isValidElement(value) ? value : numeric ? <RollingNumber value={value} format={format} /> : finalText}
         </p>
-        {chart && !loading ? <div className={cn(layout === 'inline' ? 'w-28' : 'mt-3')}>{chart}</div> : null}
+        {chart && !loading && !onClick ? <div className={cn(layout === 'inline' ? 'w-28' : 'mt-3')}>{chart}</div> : null}
       </div>
       {changeText ? (
         <p className={cn('mt-1 truncate text-xs', good ? 'text-emerald-700' : 'text-rose-700')}>
@@ -110,7 +110,16 @@ export function StatCard({
     className,
   );
   if (href) return <a href={href} aria-label={spoken} className={classes} {...(hitProps as object)}>{body}</a>;
-  if (onClick) return <button type="button" aria-label={spoken} className={classes} onClick={() => onClick()} {...(hitProps as object)}>{body}</button>;
+  if (onClick) {
+    return (
+      <div className={classes}>
+        <button type="button" aria-label={spoken} className="w-full text-left" onClick={() => onClick()} {...(hitProps as object)}>
+          {body}
+        </button>
+        {chart && !loading ? <div className={cn(layout === 'inline' ? 'w-28' : 'mt-3')}>{chart}</div> : null}
+      </div>
+    );
+  }
   return <article aria-busy={loading || undefined} className={classes}>{body}</article>;
 }
 

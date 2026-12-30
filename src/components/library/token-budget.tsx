@@ -49,7 +49,8 @@ export function TokenBudget({ runs, limit = 0, models, title = 'Token Budget', f
           if (!list.length) return;
           if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
             event.preventDefault();
-            setIndex(event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : event.key === 'ArrowRight' ? Math.min(list.length - 1, (index ?? -1) + 1) : Math.max(0, (index ?? list.length) - 1));
+            const at = index ?? list.length - 1;
+            setIndex(event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : event.key === 'ArrowRight' ? Math.min(list.length - 1, at + 1) : Math.max(0, at - 1));
           }
           if (event.key === 'Escape') setIndex(null);
         }}

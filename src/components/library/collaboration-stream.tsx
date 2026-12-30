@@ -226,10 +226,10 @@ export function CollaborationStream({
           }}
         >
           {replyTo ? <p className="mb-1 text-xs text-slate-500">Replying to {replyTo}</p> : null}
+          <div role="combobox" aria-label="Message and mentions" aria-expanded={mention} aria-controls={mention ? 'stream-mentions' : undefined} aria-haspopup="listbox">
           <textarea
             ref={field}
             aria-label="Message"
-            aria-expanded={mention}
             aria-controls={mention ? 'stream-mentions' : undefined}
             placeholder={placeholder}
             className="min-h-16 w-full rounded-md border px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
@@ -262,10 +262,11 @@ export function CollaborationStream({
               }
             }}
           />
+          </div>
           {mention ? (
             <ul id="stream-mentions" role="listbox" aria-label="Agents" className={cn('absolute bottom-16 left-3 z-10 rounded-md border bg-white p-1 shadow dark:bg-slate-900', !reduced && 'translate-y-0')}>
               {mentionHits.map((agent, index) => (
-                <li key={agent.id}>
+                <li key={agent.id} role="presentation">
                   <button type="button" role="option" aria-selected={index === mentionIndex} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === mentionIndex && 'bg-slate-100')} onClick={() => {
                     const at = draft.lastIndexOf('@');
                     setDraft(`${draft.slice(0, Math.max(0, at))}@${agent.name} `);

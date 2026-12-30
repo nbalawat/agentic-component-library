@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173` to see the library gallery, the multi-agent run demo, the chat thread, and the control room.
+Visit `http://localhost:5173` to see the library gallery, the multi-agent run demo, the chat thread, the control room, and the 69 screens.
 
 ## Library
 
@@ -20,6 +20,7 @@ import { AgentTree, nestAgents, formatCost } from './src';
 - Catalog and specs: `docs/catalog.md`, `docs/specs/`
 - Public API: `docs/api.md`
 - Family notes: `docs/families.md`
+- Screens: `docs/screens.md`
 
 ## Tests
 

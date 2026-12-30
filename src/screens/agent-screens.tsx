@@ -516,39 +516,111 @@ export function AgentAgentsScreen({
 type CoordTask = {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   stage: 'planned' | 'building' | 'review' | 'done';
   agent?: string;
   waitsFor?: string[];
   needsYou?: boolean;
   note?: string;
+  elapsed?: string;
 };
+type CoordAgent = { id: string; name: string; color?: string };
 
-export function AgentCoordinationScreen(base: ScreenBaseProps) {
-  const team = [
-    { id: 'lead', name: 'Orchestrator' },
-    { id: 'research', name: 'Researcher' },
-    { id: 'writer', name: 'Writer' },
-  ];
-  const [goal, setGoal] = useState('Launch usage-based billing');
+const COORD_NAV = ['Thread', 'Inbox', 'Coordination', 'Tasks', 'Memory', 'Skills', 'Workspace', 'Schedules', 'Activity', 'Usage', 'Permissions', 'Settings'];
+const COORD_AGENTS: CoordAgent[] = [
+  { id: 'builder', name: 'Builder', color: '#2563eb' },
+  { id: 'designer', name: 'Designer', color: '#7c3aed' },
+  { id: 'writer', name: 'Writer', color: '#0f766e' },
+  { id: 'reviewer', name: 'Reviewer', color: '#b45309' },
+];
+const COORD_TASKS: CoordTask[] = [
+  { id: 'refund', title: 'Refund rules', description: 'Ready to hand out', stage: 'planned' },
+  { id: 'launch-email', title: 'Launch email', description: 'Waits for Invoice lines +1', stage: 'planned', waitsFor: ['invoice-lines', 'refund'] },
+  { id: 'rate-limits', title: 'Rate limits', description: 'Counting calls per key', stage: 'building', agent: 'builder', elapsed: '1s' },
+  { id: 'webhooks', title: 'Billing webhooks', description: 'Up next', stage: 'planned', agent: 'builder' },
+  { id: 'invoice-lines', title: 'Invoice lines', description: 'Waits for Metering API', stage: 'planned', agent: 'builder', waitsFor: ['metering'] },
+  { id: 'spend', title: 'Spend alerts', description: 'Waits for Metering API', stage: 'planned', agent: 'builder', waitsFor: ['metering'] },
+  { id: 'usage-export', title: 'Usage export', description: 'Waits for Metering API', stage: 'planned', agent: 'builder', waitsFor: ['metering'] },
+  { id: 'builder-done-1', title: 'API keys', description: 'Issued', stage: 'done', agent: 'builder' },
+  { id: 'builder-done-2', title: 'Price book', description: 'Published', stage: 'done', agent: 'builder' },
+  { id: 'usage-page', title: 'Usage page', description: 'Checking it on a phone', stage: 'building', agent: 'designer', elapsed: '1m 41s' },
+  { id: 'empty-states', title: 'Empty states', description: 'Up next', stage: 'planned', agent: 'designer' },
+  { id: 'invoice-layout', title: 'Invoice layout', description: 'Up next', stage: 'planned', agent: 'designer' },
+  { id: 'plan-picker', title: 'Plan picker', description: 'Waits for Checkout copy', stage: 'planned', agent: 'designer', waitsFor: ['checkout'] },
+  { id: 'checkout', title: 'Checkout copy', description: 'Trying it in the checkout', stage: 'building', agent: 'writer', elapsed: '47s' },
+  { id: 'faq', title: 'Billing FAQ', description: 'Up next', stage: 'planned', agent: 'writer' },
+  { id: 'changelog', title: 'Changelog entry', description: 'Up next', stage: 'planned', agent: 'writer' },
+  { id: 'help', title: 'Help article', description: 'Waits for Usage page', stage: 'planned', agent: 'writer', waitsFor: ['usage-page'] },
+  { id: 'import', title: 'Import past usage', description: 'OK to write to production?', stage: 'review', agent: 'reviewer', needsYou: true },
+  { id: 'tax', title: 'Tax rounding', description: 'Adding up 50 invoices', stage: 'review', agent: 'reviewer', elapsed: '30s' },
+  { id: 'budget', title: 'Budget settings', description: 'In line for review', stage: 'review', agent: 'reviewer', elapsed: '18s' },
+  { id: 'metering', title: 'Metering API', description: 'In line for review', stage: 'review', agent: 'reviewer', elapsed: '3s' },
+];
+
+function coordDoing(task: CoordTask, tasks: CoordTask[]) {
+  const waiting = (task.waitsFor ?? []).filter((id) => tasks.find((row) => row.id === id)?.stage !== 'done');
+  if (waiting.length) {
+    const first = tasks.find((row) => row.id === waiting[0])?.title ?? waiting[0];
+    return waiting.length > 1 ? `Waits for ${first} +${waiting.length - 1}` : `Waits for ${first}`;
+  }
+  return task.description ?? task.stage;
+}
+
+export function AgentCoordinationScreen({
+  goal: goalProp = 'Launch usage-based billing',
+  tasks: tasksProp = COORD_TASKS,
+  agents: agentsProp = COORD_AGENTS,
+  lead = { id: 'lead', name: 'Orchestrator', color: '#0f172a' },
+  defaultOpen = null,
+  onGoal,
+  onAssign,
+  onApprove,
+  onSendBack,
+  loading,
+  empty,
+  ...base
+}: ScreenBaseProps & {
+  goal?: string;
+  tasks?: CoordTask[];
+  agents?: CoordAgent[];
+  lead?: CoordAgent;
+  defaultOpen?: string | null;
+  onGoal?: (goal: string) => void;
+  onAssign?: (task: CoordTask, agentId: string | undefined) => void;
+  onApprove?: (task: CoordTask) => void;
+  onSendBack?: (task: CoordTask) => void;
+}) {
+  const reduced = usePrefersReducedMotion();
+  const [goal, setGoal] = useState(goalProp);
   const [draftGoal, setDraftGoal] = useState('');
   const [planning, setPlanning] = useState(false);
-  const [tasks, setTasks] = useState<CoordTask[]>([
-    { id: 't1', title: 'Refund rules', description: 'Ready to hand out.', stage: 'planned' },
-    { id: 't2', title: 'Invoice lines', description: 'Waits for Metering API.', stage: 'planned', agent: 'research', waitsFor: ['t1'] },
-    { id: 't3', title: 'Checkout copy', description: 'Trying it in the checkout.', stage: 'building', agent: 'writer' },
-    { id: 't4', title: 'Import past usage', description: 'OK to write to production?', stage: 'review', agent: 'writer', needsYou: true },
-    { id: 't5', title: 'Launch email', description: 'Waits for Invoice lines.', stage: 'planned', agent: 'research' },
-  ]);
-  const [open, setOpen] = useState('t4');
+  const [tasks, setTasks] = useState(empty ? [] : tasksProp);
+  const [open, setOpen] = useState<string | null>(defaultOpen);
   const [index, setIndex] = useState(0);
-  const columns = [{ id: '', name: 'Unassigned' }, ...team];
-  const current = tasks.find((task) => task.id === open) ?? tasks[0];
-  const waitingOn = (task: CoordTask) => (task.waitsFor ?? []).filter((id) => tasks.find((row) => row.id === id)?.stage !== 'done');
-  const assign = (taskId: string, agentId?: string) => setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, agent: agentId } : row)));
-  const approve = (taskId: string) => setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, stage: 'done', needsYou: false } : row)));
-  const sendBack = (taskId: string) => setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, stage: 'building', needsYou: false, note: 'Sent back' } : row)));
-  const ordered = columns.flatMap((column) => tasks.filter((task) => (task.agent ?? '') === column.id));
+  const [openColumn, setOpenColumn] = useState('none');
+  const [compact, setCompact] = useState(false);
+  const goalRef = useRef<HTMLInputElement | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const columns = [{ id: '', name: 'Unassigned' }, ...agentsProp];
+  const current = tasks.find((task) => task.id === open) ?? null;
+  const assign = (taskId: string, agentId?: string) => {
+    const task = tasks.find((row) => row.id === taskId);
+    setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, agent: agentId } : row)));
+    if (task) onAssign?.(task, agentId);
+  };
+  const approve = (taskId: string) => {
+    const task = tasks.find((row) => row.id === taskId);
+    setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, stage: 'done', needsYou: false } : row)));
+    if (task) onApprove?.(task);
+  };
+  const sendBack = (taskId: string) => {
+    const task = tasks.find((row) => row.id === taskId);
+    setTasks((rows) => rows.map((row) => (row.id === taskId ? { ...row, stage: 'building', needsYou: false, note: 'Sent back' } : row)));
+    if (task) onSendBack?.(task);
+  };
+  const ordered = columns.flatMap((column) => tasks.filter((task) => (task.agent ?? '') === column.id && task.stage !== 'done'));
+  const doneCount = tasks.filter((task) => task.stage === 'done').length;
+  const needsCount = tasks.filter((task) => task.needsYou).length;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -562,23 +634,67 @@ export function AgentCoordinationScreen(base: ScreenBaseProps) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [index, ordered]);
+  useEffect(() => {
+    const node = boardRef.current;
+    if (!node) return;
+    const update = () => setCompact(node.clientWidth > 0 && node.clientWidth < 980);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, empty]);
+  if (loading) {
+    return (
+      <ScreenFrame title="Coordination" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={COORD_NAV} active="Coordination">
+        <div role="status" aria-busy="true" aria-label="Loading coordination" className="flex gap-3 overflow-x-auto">
+          {columns.map((column) => <div key={column.id || 'none'} className="h-48 min-w-[186px] flex-1 rounded-2xl bg-slate-100" />)}
+        </div>
+      </ScreenFrame>
+    );
+  }
+  if (empty && tasks.length === 0) {
+    return (
+      <ScreenFrame title="Coordination" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={COORD_NAV} active="Coordination">
+        <form
+          className="mx-auto mt-16 max-w-md"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!draftGoal.trim()) return;
+            setGoal(draftGoal.trim());
+            onGoal?.(draftGoal.trim());
+            setPlanning(true);
+          }}
+        >
+          <label className="block text-sm font-medium">No goal yet
+            <input ref={goalRef} aria-label="New goal" className="mt-2 h-10 w-full rounded-md border px-3" value={draftGoal} onChange={(event) => setDraftGoal(event.target.value)} placeholder="Give the team a goal" />
+          </label>
+        </form>
+      </ScreenFrame>
+    );
+  }
   return (
     <Guard
       title="Coordination"
       emptyTitle="No goal yet"
       {...base}
+      nav={COORD_NAV}
+      active="Coordination"
+      defaultWorkOpen
+      workTitle={current?.title ?? 'Task'}
       work={
         current ? (
           <div className="space-y-3 text-sm">
             <h2 className="font-semibold">{current.title}</h2>
-            <p>{current.description}</p>
-            <p className="text-slate-500">{current.agent ? team.find((agent) => agent.id === current.agent)?.name : 'Unassigned'} · {current.stage}</p>
-            {waitingOn(current).length ? <p>Waits for {waitingOn(current).map((id) => tasks.find((task) => task.id === id)?.title).join(', ')}</p> : null}
+            <p>{coordDoing(current, tasks)}</p>
+            <p className="text-slate-500">{current.agent ? agentsProp.find((agent) => agent.id === current.agent)?.name : 'Unassigned'} · {current.stage}{current.elapsed ? ` · ${current.elapsed}` : ''}</p>
+            {(current.waitsFor ?? []).length ? <p>Waits for {(current.waitsFor ?? []).map((id) => tasks.find((task) => task.id === id)?.title ?? id).join(', ')}</p> : null}
+            <p>After this: {tasks.filter((task) => (task.waitsFor ?? []).includes(current.id)).map((task) => task.title).join(', ') || 'Nothing yet'}</p>
             <label className="grid gap-1">
               Agent
-              <select className="h-9 rounded-md border px-2" value={current.agent ?? ''} onChange={(event) => assign(current.id, event.target.value || undefined)}>
+              <select aria-label="Agent" className="h-9 rounded-md border px-2" value={current.agent ?? ''} onChange={(event) => assign(current.id, event.target.value || undefined)}>
                 <option value="">Unassigned</option>
-                {team.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                {agentsProp.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
               </select>
             </label>
             {current.needsYou ? (
@@ -588,10 +704,19 @@ export function AgentCoordinationScreen(base: ScreenBaseProps) {
               </div>
             ) : null}
           </div>
-        ) : null
+        ) : (
+          <div className="text-sm text-slate-500">
+            <h2 className="font-semibold text-slate-900">Nothing open</h2>
+            <p className="mt-2">Pick a task to see who had it, what it waits for and what comes after it.</p>
+          </div>
+        )
       }
     >
-      <p className="mb-3 text-sm font-medium">{goal}</p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-semibold">{goal}</h2>
+        <span className="text-sm text-slate-500">{doneCount}/{tasks.length} done</span>
+        <span className="text-xs text-slate-500">{lead.name} splits the goal</span>
+      </div>
       <form
         className="mb-4 flex gap-2"
         onSubmit={(event) => {
@@ -599,40 +724,93 @@ export function AgentCoordinationScreen(base: ScreenBaseProps) {
           if (!draftGoal.trim()) return;
           setPlanning(true);
           setGoal(draftGoal.trim());
+          onGoal?.(draftGoal.trim());
           setDraftGoal('');
-          window.setTimeout(() => setPlanning(false), 400);
+          window.setTimeout(() => setPlanning(false), reduced ? 0 : 400);
         }}
       >
-        <input aria-label="New goal" className="h-9 flex-1 rounded-md border px-3 text-sm" value={draftGoal} onChange={(event) => setDraftGoal(event.target.value)} placeholder="Give the team a new goal" />
-        <Button type="submit" size="sm">Plan goal</Button>
+        <input
+          ref={goalRef}
+          aria-label="New goal"
+          className="h-9 flex-1 rounded-md border px-3 text-sm"
+          value={draftGoal}
+          onChange={(event) => setDraftGoal(event.target.value)}
+          placeholder="New goal"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setDraftGoal('');
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        <Button type="submit" size="sm" className="whitespace-nowrap">New goal</Button>
       </form>
       {planning ? <p className="mb-3 text-sm" role="status">Planning the new goal…</p> : null}
-      <div className="flex gap-3 overflow-x-auto pb-2">
-        {columns.map((column) => {
-          const cards = tasks.filter((task) => (task.agent ?? '') === column.id);
-          const openCards = cards.filter((task) => task.stage !== 'done');
-          const doneCards = cards.filter((task) => task.stage === 'done');
-          return (
-            <section key={column.id || 'none'} className="min-w-[186px] flex-1 rounded-2xl border bg-slate-50 p-3">
-              <h2 className="mb-2 text-sm font-semibold">{column.name} · {openCards.length}</h2>
-              {openCards.map((task) => (
+      <p className="sr-only" aria-live="polite">{doneCount} of {tasks.length} tasks done, {needsCount} needs your OK</p>
+      <div ref={boardRef} className="pb-2">
+        {compact ? (
+          <div className="mb-2 flex flex-wrap gap-1">
+            {columns.map((column) => {
+              const count = tasks.filter((task) => (task.agent ?? '') === column.id && task.stage !== 'done').length;
+              return (
                 <button
-                  key={task.id}
+                  key={column.id || 'none'}
                   type="button"
-                  aria-current={task.id === open ? 'true' : undefined}
-                  className={cn('mb-2 w-full rounded-xl border bg-white p-3 text-left text-sm', task.id === open && 'border-blue-200 bg-blue-50')}
-                  onClick={() => setOpen(task.id)}
+                  className={cn('rounded-md border px-2 py-1 text-xs', openColumn === (column.id || 'none') && 'bg-blue-50 text-blue-700')}
+                  onClick={() => setOpenColumn(column.id || 'none')}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const id = event.dataTransfer.getData('text/plain');
+                    if (id) assign(id, column.id || undefined);
+                  }}
                 >
-                  <span className="font-medium">{task.title}</span>
-                  <span className="mt-1 block text-xs text-slate-500">{waitingOn(task).length ? `Waits for ${waitingOn(task).length}` : task.needsYou ? 'Needs you' : task.stage}</span>
+                  {column.name} {count}
                 </button>
-              ))}
-              {doneCards.length ? <p className="text-xs text-slate-500">{doneCards.length} done</p> : null}
-            </section>
-          );
-        })}
+              );
+            })}
+          </div>
+        ) : null}
+        <div className={cn('flex gap-3', compact ? 'flex-col' : 'overflow-x-auto max-[560px]:flex-col')}>
+          {columns.filter((column) => !compact || openColumn === (column.id || 'none')).map((column) => {
+            const cards = tasks.filter((task) => (task.agent ?? '') === column.id);
+            const openCards = cards.filter((task) => task.stage !== 'done');
+            const doneCards = cards.filter((task) => task.stage === 'done');
+            return (
+              <section
+                key={column.id || 'none'}
+                className="min-w-[186px] flex-1 rounded-2xl border bg-slate-50 p-3"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const id = event.dataTransfer.getData('text/plain');
+                  if (id) assign(id, column.id || undefined);
+                }}
+              >
+                <h2 className="mb-2 text-sm font-semibold">{column.name}{column.id ? ` Working ${openCards.length}` : ` ${openCards.length}`}</h2>
+                {openCards.map((task) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    draggable
+                    aria-current={task.id === open ? 'true' : undefined}
+                    aria-label={`${task.title}, ${coordDoing(task, tasks)}, ${column.name}`}
+                    className={cn('mb-2 w-full rounded-xl border bg-white p-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', task.id === open && 'border-blue-200 bg-blue-50', ordered[index]?.id === task.id && 'ring-2 ring-accent', !reduced && 'transition-transform')}
+                    onClick={() => { setOpen(task.id); setOpenColumn(column.id || 'none'); }}
+                    onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}
+                  >
+                    <span className="font-medium">{task.title}</span>
+                    <span className="mt-1 block text-xs text-slate-500">{coordDoing(task, tasks)}{task.elapsed ? ` · ${task.elapsed}` : ''}</span>
+                    <span className="mt-1 block text-xs capitalize">{task.needsYou ? 'Needs you' : task.stage === 'building' ? 'Building' : task.stage === 'review' ? 'Review' : 'Planned'}</span>
+                    {task.needsYou ? <span className="mt-2 inline-block text-xs font-medium text-blue-700">Approve</span> : null}
+                  </button>
+                ))}
+                {doneCards.length ? <p className="text-xs text-slate-500">{doneCards.length} done</p> : null}
+              </section>
+            );
+          })}
+        </div>
       </div>
-      <p className="sr-only" aria-live="polite">{tasks.filter((task) => task.stage === 'done').length} done, {tasks.filter((task) => task.needsYou).length} need your OK</p>
     </Guard>
   );
 }

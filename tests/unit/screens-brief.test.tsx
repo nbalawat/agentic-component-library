@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_CATALOG } from '../../src/screens/catalog';
 import { SCREEN_VIEWS } from '../../src/screens/registry';
 import { AccountsDatabaseScreen } from '../../src/screens/workspace-screens';
-import { AgentActivityScreen, AgentAgentsScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
+import { AgentActivityScreen, AgentAgentsScreen, AgentCoordinationScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
 import { AgentRunHandoffsScreen } from '../../src/screens/run-screens';
 import { AIChatWorkflowBuilderScreen } from '../../src/screens/chat-screens';
 import { FlowBuilder } from '../../src/components/library/flow-builder';
@@ -20,7 +20,7 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'accounts-database': ['Bluepeak', 'Halcyon AI', 'Sundial Energy', 'No account open', 'Search…'],
   'agent-activity': ['Priya Shah', 'On its own', 'You approved'],
   agents: ['New agent', 'Working', 'Builder', 'All agents', 'Checking 48,210 rows'],
-  'agent-coordination': ['Refund rules', 'Launch usage-based billing'],
+  'agent-coordination': ['Refund rules', 'Launch usage-based billing', 'Metering API', 'Import past usage'],
   decisions: ['Send this reply to Dana', 'double charge'],
   'agent-executions': ['Weekly support digest', 'Ticket #4821'],
   'agent-guardrails': ['Card numbers', 'Refund limit'],
@@ -340,5 +340,28 @@ describe('Agent / Agents brief', () => {
     loading.unmount();
     render(<AgentAgentsScreen empty />);
     expect(screen.getByText('No agents yet')).toBeInTheDocument();
+  });
+});
+
+describe('Agent / Coordination brief', () => {
+  it('shows the public board, opens a task, and approves from the keyboard path', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    const onAssign = vi.fn();
+    const { container } = render(<AgentCoordinationScreen onApprove={onApprove} onAssign={onAssign} />);
+    expect(screen.getByText('Launch usage-based billing')).toBeInTheDocument();
+    expect(screen.getByText('2/21 done')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refund rules, Ready to hand out, Unassigned' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Import past usage, OK to write to production\?, Reviewer/ })).toBeInTheDocument();
+    expect(screen.getByText('Nothing open')).toBeInTheDocument();
+    expect(screen.getByText(/2 of 21 tasks done, 1 needs your OK/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Import past usage, OK to write to production\?, Reviewer/ }));
+    expect(screen.getByRole('heading', { name: 'Import past usage' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Agent'), 'builder');
+    expect(onAssign).toHaveBeenCalledWith(expect.objectContaining({ id: 'import' }), 'builder');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: 'import' }));
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

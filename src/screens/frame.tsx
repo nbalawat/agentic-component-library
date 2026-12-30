@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { Skeleton } from '../ui/skeleton';
 import { cn } from '../lib/cn';
+import { ArtifactView, DEFAULT_ARTIFACTS, type Artifact } from './artifacts';
 import type { ScreenBaseProps, ScreenUser } from './types';
 
 export type ShellVariant = 'inset' | 'flat' | 'floating' | 'island';
@@ -22,21 +23,34 @@ const SOURCES = [
   { id: 'checklist', title: 'Q3 launch checklist', source: 'linear.app', mark: 'L', artifact: 'checklist.csv' },
   { id: 'budget', title: 'Q3 launch budget', source: 'sheets.google.com', mark: 'S', artifact: 'budget.csv' },
 ];
+const CHAT_MENU = ['Rename', 'Pin', 'Unread', 'Project', 'Section', 'Share', 'Copy', 'New window', 'Archive'] as const;
+export type ShellChat = { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean };
 
-type ArtifactKind = 'doc' | 'sheet' | 'code' | 'folder';
-type Artifact = { name: string; kind: ArtifactKind; body?: string; rows?: string[][]; files?: string[] };
+export function useWorkArea(initial: Record<string, Artifact> = DEFAULT_ARTIFACTS) {
+  const [artifacts, setArtifacts] = useState(initial);
+  const [tabs, setTabs] = useState<string[]>(['New tab']);
+  const [tab, setTab] = useState('New tab');
+  return {
+    artifacts,
+    tabs,
+    tab,
+    open(name: string) {
+      setTabs((current) => (current.includes(name) ? current : [...current, name]));
+      setTab(name);
+    },
+    show(id: string) { setTab(id); },
+    openNew() {
+      setTabs((current) => (current.includes('New tab') ? current : [...current, 'New tab']));
+      setTab('New tab');
+    },
+    artifact(name: string) { return artifacts[name]; },
+    setArtifacts,
+  };
+}
 
-const ARTIFACTS: Record<string, Artifact> = {
-  'geo.md': { name: 'geo.md', kind: 'doc', body: 'Generative Engine Optimization\n\nHow assistants cite sources, and what a page needs so a model can quote it.\n\n- [ ] Name the claim in the first sentence\n- [x] Link the primary source' },
-  'tokens.md': { name: 'tokens.md', kind: 'doc', body: 'Design tokens – naming guide\n\nUse role, then property, then state. Keep names stable when the palette changes.' },
-  'checklist.csv': { name: 'checklist.csv', kind: 'sheet', rows: [['Item', 'Owner', 'Done'], ['Launch post', 'Writer', 'No'], ['Pricing page', 'Builder', 'Yes'], ['Support macros', 'Support', 'No']] },
-  'budget.csv': { name: 'budget.csv', kind: 'sheet', rows: [['Line', 'Amount'], ['Ads', '12000'], ['Events', '8000'], ['Total', '=SUM']] },
-  'board-memo.md': { name: 'board-memo.md', kind: 'doc', body: 'Q3 board update draft\n\nRevenue grew 12% this quarter, led by the enterprise plan.' },
-  'pricing.csv': { name: 'pricing.csv', kind: 'sheet', rows: [['Plan', 'Price'], ['Starter', '29'], ['Growth', '79']] },
-  research: { name: 'research', kind: 'folder', files: ['geo.md', 'tokens.md', 'notes'] },
-  notes: { name: 'notes', kind: 'folder', files: ['board-memo.md'] },
-  'run.ts': { name: 'run.ts', kind: 'code', body: 'export function run() {\n  return "ready";\n}' },
-};
+export function useShellWorkArea() {
+  return useWorkArea();
+}
 
 export function ScreenLoading({ label = 'Loading screen' }: { label?: string }) {
   return (
@@ -60,125 +74,39 @@ export function ScreenEmpty({
   return <EmptyState title={title} description={description} action={action} />;
 }
 
-function ArtifactView({
-  artifact,
-  onChange,
+function ChatRow({
+  chat,
+  menuOpen,
+  onOpen,
+  onMenu,
+  onPin,
+  onAction,
+  onDrag,
 }: {
-  artifact: Artifact;
-  onChange: (next: Artifact) => void;
+  chat: ShellChat;
+  menuOpen: boolean;
+  onOpen: () => void;
+  onMenu: () => void;
+  onPin: () => void;
+  onAction: (action: string) => void;
+  onDrag: () => void;
 }) {
-  const [cell, setCell] = useState({ row: 0, col: 0 });
-  const [editing, setEditing] = useState(false);
-  if (artifact.kind === 'sheet' && artifact.rows) {
-    const rows = artifact.rows;
-    const value = rows[cell.row]?.[cell.col] ?? '';
-    const display = (text: string) => {
-      if (text === '=SUM') {
-        const nums = rows.slice(1).map((row) => Number(row[1])).filter((n) => Number.isFinite(n));
-        return String(nums.reduce((sum, n) => sum + n, 0));
-      }
-      return text;
-    };
-    return (
-      <div
-        role="grid"
-        aria-label={artifact.name}
-        tabIndex={0}
-        className="overflow-auto"
-        onKeyDown={(event) => {
-          if (editing) {
-            if (event.key === 'Escape') setEditing(false);
-            if (event.key === 'Enter') setEditing(false);
-            return;
-          }
-          if (event.key === 'ArrowDown') { event.preventDefault(); setCell((current) => ({ ...current, row: Math.min(rows.length - 1, current.row + 1) })); }
-          if (event.key === 'ArrowUp') { event.preventDefault(); setCell((current) => ({ ...current, row: Math.max(0, current.row - 1) })); }
-          if (event.key === 'ArrowRight' || (event.key === 'Tab' && !event.shiftKey)) { event.preventDefault(); setCell((current) => ({ ...current, col: Math.min((rows[0]?.length ?? 1) - 1, current.col + 1) })); }
-          if (event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey)) { event.preventDefault(); setCell((current) => ({ ...current, col: Math.max(0, current.col - 1) })); }
-          if (event.key === 'F2' || event.key === 'Enter') { event.preventDefault(); setEditing(true); }
-        }}
-      >
-        <table className="w-full text-left text-xs">
-          <tbody>
-            {rows.map((row, rowIndex) => (
-              <tr key={rowIndex}>
-                {row.map((item, colIndex) => {
-                  const active = cell.row === rowIndex && cell.col === colIndex;
-                  return (
-                    <td key={colIndex} role="gridcell" aria-selected={active} className={cn('border px-2 py-1', active && 'bg-blue-50')} onClick={() => setCell({ row: rowIndex, col: colIndex })} onDoubleClick={() => setEditing(true)}>
-                      {active && editing ? (
-                        <input
-                          aria-label={`${artifact.name} ${rowIndex}:${colIndex}`}
-                          className="w-full bg-transparent"
-                          autoFocus
-                          value={item}
-                          onChange={(event) => {
-                            const next = rows.map((line, lineIndex) => lineIndex === rowIndex ? line.map((value, valueIndex) => valueIndex === colIndex ? event.target.value : value) : line);
-                            onChange({ ...artifact, rows: next });
-                          }}
-                          onBlur={() => setEditing(false)}
-                        />
-                      ) : display(item)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="sr-only" aria-live="polite">{artifact.name} cell {cell.row + 1},{cell.col + 1}: {display(value)}</p>
-      </div>
-    );
-  }
-  if (artifact.kind === 'folder') {
-    return (
-      <div>
-        <div role="toolbar" aria-label={`${artifact.name} tools`} className="mb-2 flex gap-1">
-          <button type="button" className="rounded-md border px-2 py-1 text-xs">List</button>
-          <button type="button" className="rounded-md border px-2 py-1 text-xs">Icons</button>
-        </div>
-        <ul role="listbox" aria-multiselectable="true" aria-label={artifact.name} tabIndex={0} className="space-y-1 text-sm">
-          {(artifact.files ?? []).map((file) => <li key={file} role="option" aria-selected="false">{file}</li>)}
-        </ul>
-      </div>
-    );
-  }
-  if (artifact.kind === 'code') {
-    return (
-      <div>
-        <div role="toolbar" aria-label={`${artifact.name} tools`} className="mb-2 flex gap-1">
-          <button type="button" className="rounded-md border px-2 py-1 text-xs">Copy</button>
-        </div>
-        <pre className="overflow-auto rounded-lg bg-slate-50 p-2 text-xs">{artifact.body}</pre>
-      </div>
-    );
-  }
   return (
-    <div>
-      <div role="toolbar" aria-label={`${artifact.name} tools`} className="mb-2 flex flex-wrap gap-1">
-        {['Bold', 'Italic', 'Underline', 'Link'].map((item) => (
-          <button key={item} type="button" className="rounded-md border px-2 py-1 text-xs">{item}</button>
-        ))}
-      </div>
-      <div
-        role="textbox"
-        aria-multiline="true"
-        aria-label={artifact.name}
-        tabIndex={0}
-        className="min-h-32 whitespace-pre-wrap rounded-lg border p-2 text-sm"
-        contentEditable
-        suppressContentEditableWarning
-        onKeyDown={(event) => {
-          const meta = event.metaKey || event.ctrlKey;
-          if (meta && ['b', 'i', 'u'].includes(event.key.toLowerCase())) {
-            event.preventDefault();
-            document.execCommand(event.key.toLowerCase() === 'b' ? 'bold' : event.key.toLowerCase() === 'i' ? 'italic' : 'underline');
-          }
-        }}
-        onBlur={(event) => onChange({ ...artifact, body: event.currentTarget.textContent ?? '' })}
-      >
-        {artifact.body}
-      </div>
+    <div className="group relative ml-3 flex items-center" draggable onDragStart={onDrag}>
+      <button type="button" className="min-w-0 flex-1 truncate rounded-md px-2 py-1 text-left text-xs hover:bg-slate-100" onClick={onOpen}>
+        {chat.title}{chat.unread ? ' · Unread' : ''}
+      </button>
+      <button type="button" className="px-1 text-xs opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Pin ${chat.title}`} onClick={onPin}>📌</button>
+      <button type="button" className="px-1 text-xs" aria-label={`Chat actions for ${chat.title}`} aria-expanded={menuOpen} onClick={onMenu}>⋯</button>
+      {menuOpen ? (
+        <div role="menu" aria-label={`Actions for ${chat.title}`} className="absolute right-0 top-6 z-20 w-36 rounded-xl border bg-white p-1 text-xs shadow-md">
+          {CHAT_MENU.map((item) => (
+            <button key={item} type="button" role="menuitem" className="block w-full rounded-md px-2 py-1 text-left hover:bg-slate-50" onClick={() => onAction(item)}>
+              {item}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -254,8 +182,8 @@ export function ScreenFrame({
   workTitle?: string;
   projects?: string[];
   sideCards?: boolean;
-  chats?: { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean }[];
-  onOpenChat?: (chat: { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean }) => void;
+  chats?: ShellChat[];
+  onOpenChat?: (chat: ShellChat) => void;
 }) {
   const panelName = workTitle || 'Details';
   const [collapsed, setCollapsed] = useState(false);
@@ -267,13 +195,29 @@ export function ScreenFrame({
   const [accountOpen, setAccountOpen] = useState(false);
   const [tabs, setTabs] = useState<string[]>(work ? [panelName] : ['New tab']);
   const [tab, setTab] = useState(work ? panelName : 'New tab');
-  const [artifacts, setArtifacts] = useState<Record<string, Artifact>>(ARTIFACTS);
+  const [artifacts, setArtifacts] = useState<Record<string, Artifact>>(DEFAULT_ARTIFACTS);
   const [live, setLive] = useState('');
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number } | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  const [sidebarDrawer, setSidebarDrawer] = useState(false);
+  const [chatRows, setChatRows] = useState(chats ?? []);
+  const [openFolders, setOpenFolders] = useState<Record<string, boolean>>(() => Object.fromEntries((projects ?? DEFAULT_PROJECTS).map((project) => [project, true])));
+  const [chatMenu, setChatMenu] = useState<string | null>(null);
+  const [dragChat, setDragChat] = useState<string | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const openButtonRef = useRef<HTMLSpanElement>(null);
   const newTabRef = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    setChatRows(chats ?? []);
+  }, [chats]);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 899px)');
+    const sync = () => setNarrow(media.matches);
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
   useEffect(() => {
     if (defaultWorkOpen) setWorkOpen(true);
   }, [defaultWorkOpen]);
@@ -351,7 +295,7 @@ export function ScreenFrame({
 
   const panel = useMemo(() => {
     if (currentArtifact) {
-      return <ArtifactView artifact={currentArtifact} onChange={(next) => setArtifacts((current) => ({ ...current, [next.name]: next }))} />;
+      return <ArtifactView artifact={currentArtifact} onChange={(next) => setArtifacts((current) => ({ ...current, [next.name]: next }))} onOpenFile={openArtifact} onLive={setLive} />;
     }
     if (work && (tab === panelName || tab === 'Details' || tab === workTitle)) return work;
     return <NewTabPanel onOpen={openArtifact} />;
@@ -361,23 +305,36 @@ export function ScreenFrame({
     <div
       data-shell={variant}
       className={cn(
-        'flex min-h-[640px] flex-col overflow-hidden rounded-xl border text-slate-900 motion-reduce:transition-none dark:bg-slate-950 dark:text-slate-100 md:flex-row',
+        'ui-as relative flex min-h-[640px] flex-col overflow-hidden rounded-xl border text-[var(--ui-as-fg)] motion-reduce:transition-none md:flex-row',
         shell,
         className,
       )}
+      style={{
+        ['--ui-as-bg' as string]: 'rgb(248 250 252)',
+        ['--ui-as-fg' as string]: 'rgb(15 23 42)',
+        ['--ui-as-panel' as string]: 'rgb(255 255 255)',
+        ['--ui-as-border' as string]: 'rgb(226 232 240)',
+      }}
     >
       <nav
         aria-label="Workspace"
-        className={cn('relative flex shrink-0 flex-col gap-2 p-3', sidebar, collapsed ? 'md:w-16' : 'md:w-[var(--sidebar-width)]')}
+        className={cn(
+          'relative flex shrink-0 flex-col gap-2 p-3',
+          sidebar,
+          collapsed ? 'md:w-16' : 'md:w-[var(--sidebar-width)]',
+          narrow && 'absolute inset-y-0 left-0 z-30 w-[min(20rem,90vw)] shadow-lg',
+          narrow && !sidebarDrawer && '-translate-x-full',
+        )}
         style={{ ['--sidebar-width' as string]: `${sidebarWidth}px` }}
+        hidden={narrow && !sidebarDrawer}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-xs font-semibold text-white">{workspace.slice(0, 1)}</span>
             <strong className="truncate text-sm">{collapsed ? workspace.slice(0, 1) : workspace}</strong>
           </span>
-          <Button variant="ghost" size="sm" aria-expanded={!collapsed} aria-label={collapsed ? 'Open sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed((value) => !value)}>
-            {collapsed ? '›' : '‹'}
+          <Button variant="ghost" size="sm" aria-expanded={narrow ? sidebarDrawer : !collapsed} aria-label={narrow ? 'Close sidebar' : collapsed ? 'Open sidebar' : 'Collapse sidebar'} onClick={() => { if (narrow) setSidebarDrawer(false); else setCollapsed((value) => !value); }}>
+            {narrow || collapsed ? '›' : '‹'}
           </Button>
         </div>
         {collapsed ? null : (
@@ -406,31 +363,85 @@ export function ScreenFrame({
             <p className="px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Projects</p>
             <ul className="mt-1 space-y-1">
               {projects.map((project) => (
-                <li key={project}>
-                  <button type="button" className="w-full rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100" onClick={() => onNavigate?.(project)}>
+                <li
+                  key={project}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={() => {
+                    if (!dragChat) return;
+                    setChatRows((current) => current.map((chat) => (chat.id === dragChat ? { ...chat, folder: project } : chat)));
+                    setDragChat(null);
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="w-full rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100"
+                    aria-expanded={chatRows.length ? openFolders[project] !== false : undefined}
+                    onClick={() => {
+                      if (chatRows.length) setOpenFolders((current) => ({ ...current, [project]: current[project] === false }));
+                      onNavigate?.(project);
+                    }}
+                  >
                     {project}
                   </button>
-                  {chats?.filter((chat) => chat.folder === project).map((chat) => (
-                    <button key={chat.id} type="button" className="ml-3 block w-[calc(100%-0.75rem)] truncate rounded-md px-2 py-1 text-left text-xs hover:bg-slate-100" onClick={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}>
-                      {chat.title}{chat.unread ? ' · Unread' : ''}
-                    </button>
-                  ))}
+                  {chatRows.length && openFolders[project] !== false ? chatRows.filter((chat) => chat.folder === project).map((chat) => (
+                    <ChatRow
+                      key={chat.id}
+                      chat={chat}
+                      menuOpen={chatMenu === chat.id}
+                      onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
+                      onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
+                      onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
+                      onAction={(action) => {
+                        if (action === 'Pin') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)));
+                        if (action === 'Unread') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, unread: !item.unread } : item)));
+                        if (action === 'Rename') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, title: `${item.title} renamed` } : item)));
+                        if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
+                        setChatMenu(null);
+                        setLive(`${action} ${chat.title}`);
+                      }}
+                      onDrag={() => setDragChat(chat.id)}
+                    />
+                  )) : null}
                 </li>
               ))}
             </ul>
-            {chats?.some((chat) => chat.pinned) ? (
+            {chatRows.some((chat) => chat.pinned) ? (
               <div className="mt-2">
                 <p className="px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Pinned</p>
-                {chats.filter((chat) => chat.pinned).map((chat) => (
-                  <button key={chat.id} type="button" className="block w-full truncate rounded-md px-2 py-1 text-left text-xs hover:bg-slate-100" onClick={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}>{chat.title}</button>
+                {chatRows.filter((chat) => chat.pinned).map((chat) => (
+                  <ChatRow
+                    key={chat.id}
+                    chat={chat}
+                    menuOpen={chatMenu === chat.id}
+                    onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
+                    onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
+                    onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
+                    onAction={(action) => {
+                      if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
+                      setChatMenu(null);
+                    }}
+                    onDrag={() => setDragChat(chat.id)}
+                  />
                 ))}
               </div>
             ) : null}
-            {chats?.some((chat) => !chat.folder && !chat.pinned) ? (
+            {chatRows.some((chat) => !chat.folder && !chat.pinned) ? (
               <div className="mt-2">
                 <p className="px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Chats</p>
-                {chats.filter((chat) => !chat.folder && !chat.pinned).map((chat) => (
-                  <button key={chat.id} type="button" className="block w-full truncate rounded-md px-2 py-1 text-left text-xs hover:bg-slate-100" onClick={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}>{chat.title}</button>
+                {chatRows.filter((chat) => !chat.folder && !chat.pinned).map((chat) => (
+                  <ChatRow
+                    key={chat.id}
+                    chat={chat}
+                    menuOpen={chatMenu === chat.id}
+                    onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
+                    onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
+                    onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
+                    onAction={(action) => {
+                      if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
+                      setChatMenu(null);
+                    }}
+                    onDrag={() => setDragChat(chat.id)}
+                  />
                 ))}
               </div>
             ) : null}
@@ -503,7 +514,14 @@ export function ScreenFrame({
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 dark:bg-slate-900">
-          <h1 className="text-base font-semibold">{title}</h1>
+          <div className="flex items-center gap-2">
+            {narrow ? (
+              <button type="button" className="rounded-md border px-2 py-1 text-xs" aria-expanded={sidebarDrawer} onClick={() => { setSidebarDrawer(true); setWorkOpen(false); }}>
+                Open sidebar
+              </button>
+            ) : null}
+            <h1 className="text-base font-semibold">{title}</h1>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {actions}
             <span ref={openButtonRef}>
@@ -513,6 +531,7 @@ export function ScreenFrame({
                 aria-expanded={workOpen}
                 onClick={() => {
                   setWorkOpen((value) => !value);
+                  setSidebarDrawer(false);
                   if (!tabs.length) openTab('New tab');
                 }}
               >
@@ -526,7 +545,10 @@ export function ScreenFrame({
           {workOpen ? (
             <aside
               aria-label="Work area"
-              className="relative w-full min-w-0 shrink-0 overflow-auto border-t bg-white dark:bg-slate-900 md:w-[var(--work-width)] md:border-l md:border-t-0"
+              className={cn(
+                'relative w-full min-w-0 shrink-0 overflow-auto border-t bg-white dark:bg-slate-900 md:w-[var(--work-width)] md:border-l md:border-t-0',
+                narrow && 'max-h-[50vh] w-full',
+              )}
               style={{ ['--work-width' as string]: `${workWidth}px` }}
             >
               <button

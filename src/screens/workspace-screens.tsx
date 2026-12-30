@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Calendar } from '../components/library/calendar';
 import { DataTable } from '../components/library/data-table';
 import { FilterMenu } from '../components/library/filter-menu';
@@ -30,10 +30,12 @@ function Guard({
   nav,
   defaultWorkOpen,
   workTitle,
-}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; children: ReactNode }) {
-  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenLoading /></ScreenFrame>;
-  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen ?? (Boolean(work) || title.startsWith('App Shell'))} workTitle={workTitle}>{children}</ScreenFrame>;
+  chats,
+  projects,
+}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; chats?: { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean }[]; projects?: string[]; children: ReactNode }) {
+  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects}><ScreenLoading /></ScreenFrame>;
+  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen ?? (Boolean(work) || title.startsWith('App Shell'))} workTitle={workTitle}>{children}</ScreenFrame>;
 }
 
 const SIGNAL_LABEL: Record<string, string> = {
@@ -254,6 +256,11 @@ function ShellPreview({ variant, title, ...base }: ScreenBaseProps & { variant: 
       nav={['New chat', 'Folders', 'Integrations']}
       defaultWorkOpen
       workTitle="New tab"
+      chats={[
+        { id: 'board', title: 'Board prep', folder: 'Q3 Campaign', unread: true },
+        { id: 'pricing', title: 'Pricing compare', pinned: true },
+        { id: 'outage', title: 'Outage reply' },
+      ]}
       {...base}
       work={undefined}
     >
@@ -335,43 +342,78 @@ export function AnalyticsScreen(base: ScreenBaseProps) {
   );
 }
 
-export function CRMScreen(base: ScreenBaseProps) {
-  const [view, setView] = useState('Companies');
-  const [tab, setTab] = useState('All');
-  const [query, setQuery] = useState('');
-  const [companies, setCompanies] = useState([
-    { id: 'acme', name: 'Acme Health', stage: 'Proposal', owner: 'Priya Shah', value: '$48k', contact: 'Dana Whitfield' },
-    { id: 'north', name: 'Northwind', stage: 'Lead', owner: 'Alex Morgan', value: '$12k', contact: 'Sam Ortiz' },
-    { id: 'lumen', name: 'Lumen Labs', stage: 'Won', owner: 'Priya Shah', value: '$90k', contact: 'Riley Chen' },
-  ]);
-  const rows = view === 'Deals'
-    ? companies.map((row) => ({ ...row, name: `${row.name} deal` }))
+const CRM_COMPANIES = [
+  { id: 'notion', name: 'Notion', category: 'Productivity', domain: 'notion.so', owner: 'Mara Klein', value: 48000, stage: 'Negotiation', contact: 'Today' },
+  { id: 'linear', name: 'Linear', category: 'Planning', domain: 'linear.app', owner: 'Jonas Weber', value: 12500, stage: 'Proposal', contact: 'Yesterday' },
+  { id: 'figma', name: 'Figma', category: 'Design', domain: 'figma.com', owner: 'Mara Klein', value: 86000, stage: 'Won', contact: 'Mar 6' },
+  { id: 'stripe', name: 'Stripe', category: 'Payments', domain: 'stripe.com', owner: 'Lea Braun', value: 124000, stage: 'Qualified', contact: 'Mar 5' },
+  { id: 'shopify', name: 'Shopify', category: 'E-commerce', domain: 'shopify.com', owner: 'Jonas Weber', value: 9800, stage: 'New', contact: 'Mar 4' },
+  { id: 'vercel', name: 'Vercel', category: 'Developer Tools', domain: 'vercel.com', owner: 'Lea Braun', value: 62000, stage: 'Proposal', contact: 'Mar 3' },
+  { id: 'airtable', name: 'Airtable', category: 'Productivity', domain: 'airtable.com', owner: 'Mara Klein', value: 37500, stage: 'Qualified', contact: 'Mar 1' },
+  { id: 'hubspot', name: 'HubSpot', category: 'CRM', domain: 'hubspot.com', owner: 'Tom Fischer', value: 21000, stage: 'New', contact: 'Feb 27' },
+  { id: 'clickup', name: 'ClickUp', category: 'Planning', domain: 'clickup.com', owner: 'Tom Fischer', value: 6400, stage: 'Lost', contact: 'Feb 25' },
+  { id: 'webflow', name: 'Webflow', category: 'Design', domain: 'webflow.com', owner: 'Lea Braun', value: 18900, stage: 'Negotiation', contact: 'Feb 24' },
+];
+
+export function CRMScreen({
+  companies = CRM_COMPANIES,
+  onAdd,
+  empty,
+  loading,
+  ...base
+}: ScreenBaseProps & { companies?: typeof CRM_COMPANIES; onAdd?: (view: string) => void }) {
+  const [view, setView] = useState('Company CRM');
+  const [rows, setRows] = useState(companies);
+  const tableRows = view === 'Deals'
+    ? rows.map((row) => ({ ...row, name: `${row.name} deal` }))
     : view === 'Contacts'
-      ? companies.map((row) => ({ ...row, name: row.contact }))
+      ? rows.map((row) => ({ ...row, name: row.owner, category: row.name }))
       : view === 'Renewals'
-        ? companies.filter((row) => row.stage === 'Won')
-        : companies;
-  const visible = (tab === 'All' ? rows : rows.filter((row) => row.stage === tab)).filter((row) => row.name.toLowerCase().includes(query.toLowerCase()));
+        ? rows.filter((row) => row.stage === 'Won' || row.stage === 'Negotiation')
+        : rows;
+  const emptyTitle = view === 'Deals' ? 'No deals yet' : view === 'Contacts' ? 'No contacts yet' : view === 'Renewals' ? 'No renewals yet' : 'No companies yet';
   return (
-    <Guard title="CRM" emptyTitle="No companies yet" {...base} actions={<Button size="sm" onClick={() => setCompanies((list) => [...list, { id: `c${list.length}`, name: 'New company', stage: 'Lead', owner: 'Alex Morgan', value: '$0', contact: 'New contact' }])}>Add company</Button>}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {['Companies', 'Deals', 'Contacts', 'Renewals'].map((item) => (
-          <Button key={item} size="sm" variant={view === item ? 'primary' : 'secondary'} onClick={() => setView(item)}>{item}</Button>
+    <Guard
+      title="CRM"
+      emptyTitle={emptyTitle}
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Home', 'Companies 284', 'Contacts', 'Deals', 'Reports']}
+      projects={['New business', 'Renewals', 'Partnerships']}
+      actions={<Button size="sm" onClick={() => { setRows((list) => [...list, { id: `c${list.length}`, name: 'New company', category: 'CRM', domain: 'example.com', owner: 'Alex Morgan', value: 0, stage: 'New', contact: 'Today' }]); onAdd?.(view); }}>Add company</Button>}
+    >
+      <p className="mb-2 text-sm text-slate-500">Sales / Head of Sales</p>
+      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="CRM views">
+        {['Company CRM', 'Deals', 'Contacts', 'Renewals'].map((item) => (
+          <button key={item} type="button" role="tab" aria-selected={view === item} className={cn('rounded-md border px-2 py-1 text-sm', view === item && 'bg-blue-50 text-blue-700')} onClick={() => setView(item)}>{item}</button>
         ))}
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {['All', 'Lead', 'Proposal', 'Won'].map((item) => (
-          <Button key={item} size="sm" variant={tab === item ? 'primary' : 'secondary'} onClick={() => setTab(item)}>{item}</Button>
-        ))}
-        <input aria-label="Search CRM" className="h-8 rounded-md border px-2 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
-      </div>
-      <DataTable
-        title={view}
-        columns={[{ key: 'name', label: 'Name' }, { key: 'stage', label: 'Stage' }, { key: 'owner', label: 'Owner' }, { key: 'value', label: 'Value' }]}
-        rows={visible}
-        editable
-        onRowsChange={(next) => setCompanies(next as typeof companies)}
-      />
+      {loading ? (
+        <div role="status" aria-busy="true" aria-label="Loading companies" className="space-y-2">
+          <div className="h-8 rounded bg-slate-100" />
+          <div className="h-8 rounded bg-slate-100" />
+          <div className="h-8 rounded bg-slate-100" />
+        </div>
+      ) : empty || !tableRows.length ? (
+        <ScreenEmpty title={emptyTitle} description="Add a company to start this view." action={<Button size="sm" onClick={() => onAdd?.(view)}>{view === 'Contacts' ? 'Add contact' : 'Add company'}</Button>} />
+      ) : (
+        <DataTable
+          title={view}
+          columns={[
+            { key: 'name', label: view === 'Contacts' ? 'Contact' : 'Company', type: 'title' },
+            { key: 'category', label: 'Category', type: 'tag' },
+            { key: 'domain', label: 'Domain', type: 'link' },
+            { key: 'owner', label: 'Owner' },
+            { key: 'value', label: 'Value', type: 'number' },
+            { key: 'stage', label: 'Stage', type: 'tag' },
+            { key: 'contact', label: 'Last contact' },
+          ]}
+          rows={tableRows}
+          editable
+          onRowsChange={(next) => setRows(next as typeof rows)}
+        />
+      )}
     </Guard>
   );
 }
@@ -528,108 +570,214 @@ export function IntegrationsScreen(base: ScreenBaseProps) {
   );
 }
 
-export function KanbanBoardScreen(base: ScreenBaseProps) {
+const KANBAN_COLUMNS = [
+  { id: 'low', label: 'Low priority', tone: 'low' as const },
+  { id: 'medium', label: 'Medium priority', tone: 'medium' as const },
+  { id: 'high', label: 'High priority', tone: 'high' as const },
+  { id: 'done', label: 'Completed', tone: 'done' as const },
+];
+const KANBAN_CARDS = [
+  { id: 'k1', column: 'low', title: 'Reset password flow issue', description: "Users who signed up with Google but later added a password can't reset it.", status: 'Ready for review', comments: 32, attachments: 1 },
+  { id: 'k2', column: 'low', title: 'Avatar upload ignores crop', description: 'The cropped area is shown in the editor, but the full image is saved.', status: 'In progress', comments: 8, attachments: 2 },
+  { id: 'k3', column: 'low', title: 'Export settings to CSV', description: 'Admins want to download the workspace settings as a CSV for their audits.', status: 'In progress', comments: 6, attachments: 1 },
+  { id: 'k4', column: 'medium', title: 'Session tokens expire too early', description: 'Sessions end after 20 minutes instead of the expected 24 hours, so people sign in again and again.', status: 'Needs attention', comments: 32, attachments: 1 },
+  { id: 'k5', column: 'medium', title: 'Broken password reset link', description: 'Reset emails go out, but the magic link opens a 404 page.', status: 'Ready for review', comments: 32, attachments: 1 },
+  { id: 'k6', column: 'medium', title: 'Slow dashboard load', description: 'The analytics dashboard takes 6–8 seconds to render.', status: 'Ready for review', comments: 14, attachments: 1 },
+  { id: 'k7', column: 'high', title: 'Checkout fails on Safari', description: "Customers on Safari 17 can't complete a purchase in the checkout flow.", status: 'Needs attention', comments: 32, attachments: 1 },
+  { id: 'k8', column: 'high', title: 'Video calls drop after 10 minutes', description: 'Calls with more than four people end without a warning after about ten minutes.', status: 'Needs attention', comments: 18, attachments: 2 },
+  { id: 'k9', column: 'high', title: 'Webhook retries pile up', description: 'Failed deliveries retry every second instead of backing off, and the queue keeps growing.', status: 'Ready for review', comments: 9, attachments: 1 },
+  { id: 'k10', column: 'done', title: 'WebSocket disconnects', description: 'Live updates stopped after the connection idled for a minute.', status: 'Fixed', comments: 32, attachments: 0 },
+  { id: 'k11', column: 'done', title: 'Mobile app crash on login', description: 'Order creation failed now and then, leaving people with lost carts.', status: 'Fixed', comments: 32, attachments: 0 },
+];
+
+export function KanbanBoardScreen({
+  columns = KANBAN_COLUMNS,
+  cards: initial = KANBAN_CARDS,
+  empty,
+  loading,
+  ...base
+}: ScreenBaseProps & { columns?: typeof KANBAN_COLUMNS; cards?: typeof KANBAN_CARDS }) {
   const [view, setView] = useState<'board' | 'list'>('board');
+  const [tab, setTab] = useState<'all' | 'open' | 'completed'>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
   const [filter, setFilter] = useState('All');
-  const [sort, setSort] = useState<'issue' | 'owner'>('issue');
+  const [sort, setSort] = useState<'title' | 'status'>('title');
   const [open, setOpen] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
-  const [cards, setCards] = useState([
-    { id: 'k1', column: 'High', issue: 'Password reset emails failing', owner: 'Writer', status: 'Needs attention', comments: 2 },
-    { id: 'k2', column: 'Medium', issue: 'Payments failing', owner: 'Researcher', status: 'In progress', comments: 1 },
-    { id: 'k3', column: 'Low', issue: 'Export settings to CSV', owner: 'Orchestrator', status: 'Ready for review', comments: 0 },
-    { id: 'k4', column: 'High', issue: 'Webhook retries pile up', owner: 'Support', status: 'Ready for review', comments: 1 },
-  ]);
-  const move = (id: string, column: string) => setCards((rows) => rows.map((row) => (row.id === id ? { ...row, column } : row)));
+  const [cards, setCards] = useState(initial);
+  const [activity, setActivity] = useState<string[]>([]);
+  const move = (id: string, column: string) => {
+    setCards((rows) => rows.map((row) => (row.id === id ? { ...row, column } : row)));
+    setActivity((rows) => [`Moved to ${columns.find((item) => item.id === column)?.label ?? column}`, ...rows]);
+  };
   const visible = cards
-    .filter((card) => filter === 'All' || card.column === filter)
+    .filter((card) => (tab === 'all' ? true : tab === 'completed' ? card.column === 'done' : card.column !== 'done'))
+    .filter((card) => filter === 'All' || card.status === filter)
     .sort((a, b) => a[sort].localeCompare(b[sort]));
   const current = cards.find((card) => card.id === open);
+  const createIssue = () => {
+    if (!draft.trim()) return;
+    setCards((rows) => [...rows, { id: `k${rows.length + 1}`, column: 'low', title: draft.trim(), description: 'New issue', status: 'In progress', comments: 0, attachments: 0 }]);
+    setDraft('');
+    setCreating(false);
+  };
   return (
-    <Guard title="Kanban" emptyTitle="No issues yet" {...base} work={current ? <div className="text-sm"><h2 className="font-semibold">{current.issue}</h2><p className="mt-2">{current.owner} · {current.status} · {current.comments} comments</p></div> : <p className="text-sm text-slate-500">Open a card to edit it.</p>}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Button size="sm" variant={view === 'board' ? 'primary' : 'secondary'} onClick={() => setView('board')}>Board</Button>
-        <Button size="sm" variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</Button>
-        {['All', 'High', 'Medium', 'Low'].map((item) => (
-          <Button key={item} size="sm" variant={filter === item ? 'primary' : 'secondary'} onClick={() => setFilter(item)}>{item}</Button>
+    <Guard
+      title="Kanban"
+      emptyTitle="No tasks yet"
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Inbox 3', 'Activity 2', 'My issues', 'Board', 'Projects']}
+      projects={['Password reset emails failing', 'Payments failing for some users', 'Dashboard loads slowly']}
+      work={current ? (
+        <div className="space-y-2 text-sm">
+          <label className="grid gap-1">Title<input className="h-8 rounded-md border px-2" value={current.title} onChange={(event) => { setCards((rows) => rows.map((row) => (row.id === current.id ? { ...row, title: event.target.value } : row))); setActivity((rows) => ['Edited the title', ...rows]); }} /></label>
+          <label className="grid gap-1">Description<textarea className="min-h-16 rounded-md border p-2" value={current.description} onChange={(event) => { setCards((rows) => rows.map((row) => (row.id === current.id ? { ...row, description: event.target.value } : row))); setActivity((rows) => ['Edited the description', ...rows]); }} /></label>
+          <p>{current.status} · {current.comments} comments · {current.attachments} attachments</p>
+          <ul className="text-xs text-slate-500">{activity.map((item) => <li key={item}>{item}</li>)}</ul>
+        </div>
+      ) : <p className="text-sm text-slate-500">Open a card to edit it.</p>}
+    >
+      <p className="mb-2 text-sm text-slate-500">Inbox / Overview</p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Button size="sm" variant="secondary" aria-expanded={filterOpen} onClick={() => setFilterOpen((value) => !value)}>Filter</Button>
+          {filterOpen ? (
+            <div role="menu" aria-label="Filter" className="absolute z-10 mt-1 rounded-xl border bg-white p-1 text-sm shadow-md">
+              {['All', 'Ready for review', 'In progress', 'Needs attention', 'Fixed'].map((item) => (
+                <button key={item} type="button" role="menuitemradio" aria-checked={filter === item} className="block w-full rounded-md px-2 py-1 text-left" onClick={() => { setFilter(item); setFilterOpen(false); }}>{item}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="relative">
+          <Button size="sm" variant="secondary" aria-expanded={sortOpen} onClick={() => setSortOpen((value) => !value)}>Sort by</Button>
+          {sortOpen ? (
+            <div role="menu" aria-label="Sort by" className="absolute z-10 mt-1 rounded-xl border bg-white p-1 text-sm shadow-md">
+              {(['title', 'status'] as const).map((item) => (
+                <button key={item} type="button" role="menuitemradio" aria-checked={sort === item} className="block w-full rounded-md px-2 py-1 text-left" onClick={() => { setSort(item); setSortOpen(false); }}>{item}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div role="radiogroup" aria-label="View" className="flex gap-1">
+          <button type="button" role="radio" aria-checked={view === 'board'} className={cn('rounded-md border px-2 py-1 text-sm', view === 'board' && 'bg-blue-50')} onClick={() => setView('board')}>Board</button>
+          <button type="button" role="radio" aria-checked={view === 'list'} className={cn('rounded-md border px-2 py-1 text-sm', view === 'list' && 'bg-blue-50')} onClick={() => setView('list')}>List</button>
+        </div>
+        {(['all', 'open', 'completed'] as const).map((item) => (
+          <Button key={item} size="sm" variant={tab === item ? 'primary' : 'secondary'} onClick={() => setTab(item)}>
+            {item === 'all' ? 'All tasks 11' : item === 'open' ? 'Open 9' : 'Completed 2'}
+          </Button>
         ))}
-        <Button size="sm" variant="secondary" onClick={() => setSort(sort === 'issue' ? 'owner' : 'issue')}>Sort by {sort === 'issue' ? 'owner' : 'title'}</Button>
+        <Button size="sm" onClick={() => setCreating(true)}>New task</Button>
       </div>
-      <form
-        className="mb-3 flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!draft.trim()) return;
-          setCards((rows) => [...rows, { id: `k${rows.length + 1}`, column: 'Low', issue: draft.trim(), owner: 'Alex Morgan', status: 'In progress', comments: 0 }]);
-          setDraft('');
-        }}
-      >
-        <input aria-label="New issue" className="h-9 flex-1 rounded-md border px-3 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <Button type="submit" size="sm">New task</Button>
-      </form>
-      {view === 'list' ? (
-        <ul className="space-y-2 text-sm">{visible.map((card) => <li key={card.id}><button type="button" className="w-full rounded-xl border px-3 py-2 text-left" onClick={() => setOpen(card.id)}>{card.issue} · {card.column} · {card.status}</button></li>)}</ul>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-3">
-          {['High', 'Medium', 'Low'].map((column) => (
+      {creating ? (
+        <div role="dialog" aria-label="New issue" className="mb-3 rounded-2xl border bg-white p-3 shadow-md" onKeyDown={(event) => { if (event.key === 'Escape') setCreating(false); if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') createIssue(); }}>
+          <input aria-label="New issue" className="h-9 w-full rounded-md border px-3 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} autoFocus />
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" onClick={createIssue}>Create</Button>
+            <Button size="sm" variant="secondary" onClick={() => setCreating(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : null}
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading tasks" className="h-24 rounded-xl bg-slate-100" /> : null}
+      {empty || !visible.length ? <ScreenEmpty title="No tasks yet" description="Issues you add show up on this board." action={<Button size="sm" onClick={() => setCreating(true)}>New task</Button>} /> : null}
+      {!loading && !empty && visible.length && view === 'list' ? (
+        <ul className="space-y-2 text-sm">{visible.map((card) => <li key={card.id}><button type="button" className="w-full rounded-xl border px-3 py-2 text-left" onClick={() => setOpen(card.id)} onKeyDown={(event) => { if (event.key === 'Enter') setOpen(card.id); }}>{card.title} · {card.status}</button></li>)}</ul>
+      ) : null}
+      {!loading && !empty && visible.length && view === 'board' ? (
+        <div className="flex gap-3 overflow-x-auto">
+          {columns.map((column) => (
             <section
-              key={column}
-              className="rounded-2xl border bg-slate-50 p-3"
+              key={column.id}
+              aria-label={column.label}
+              className="min-w-56 rounded-2xl border bg-slate-50 p-3"
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 const id = event.dataTransfer.getData('text/plain');
-                if (id) move(id, column);
+                if (id) move(id, column.id);
               }}
             >
-              <h2 className="mb-2 text-sm font-semibold">{column} priority · {visible.filter((card) => card.column === column).length}</h2>
-              {visible.filter((card) => card.column === column).map((card) => (
+              <h2 className="mb-2 text-sm font-semibold">{column.label} {visible.filter((card) => card.column === column.id).length}</h2>
+              {visible.filter((card) => card.column === column.id).map((card) => (
                 <article
                   key={card.id}
                   draggable
+                  tabIndex={0}
+                  aria-label={card.title}
                   className="mb-2 rounded-xl border bg-white p-3 text-sm"
                   onDragStart={(event) => event.dataTransfer.setData('text/plain', card.id)}
+                  onKeyDown={(event) => { if (event.key === 'Enter') setOpen(card.id); }}
                 >
-                  <button type="button" className="w-full text-left" onClick={() => setOpen(card.id)}>
-                    <p className="font-medium">{card.issue}</p>
-                    <p className="mt-1 text-xs text-slate-500">{card.owner} · {card.status} · {card.comments} comments</p>
+                  <button type="button" aria-label={card.title} className="w-full text-left" onClick={() => setOpen(card.id)}>
+                    <p className="font-medium">{card.title}</p>
+                    <p className="mt-1 text-xs text-slate-500">{card.description}</p>
+                    <p className="mt-1 text-xs">{card.status} · {card.comments} · {card.attachments}</p>
                   </button>
-                  <div className="mt-2 flex gap-1">
-                    {['High', 'Medium', 'Low'].filter((item) => item !== column).map((item) => (
-                      <Button key={item} size="sm" variant="ghost" onClick={() => move(card.id, item)}>{item}</Button>
-                    ))}
-                  </div>
                 </article>
               ))}
             </section>
           ))}
         </div>
-      )}
+      ) : null}
     </Guard>
   );
 }
 
-export function MailInboxScreen(base: ScreenBaseProps) {
+type MailItem = { id: string; from: string; email: string; subject: string; body: string; group: 'needs' | 'drafted' | 'updates'; label: string; when: string; unread?: boolean; attachment?: string; draft?: string };
+const MAIL: MailItem[] = [
+  { id: 'm1', from: 'Priya Raman', email: 'priya@northwind.example', subject: 'Contract renewal – can we lock in the annual price?', body: "Hi there, our renewal is coming up at the end of the month. Before we sign for another year we'd like to know if the annual price can stay where it is.", group: 'needs', label: 'Customer', when: '12m', unread: true },
+  { id: 'm2', from: 'Marco Bellini', email: 'marco@partner.example', subject: 'Partnership proposal for Q1', body: "We loved working with your team on the launch. We'd like to propose a co-marketing campaign for Q1.", group: 'needs', label: 'Partner', when: '48m', unread: true, attachment: 'Q1 outline.pdf' },
+  { id: 'm3', from: 'Security team', email: 'security@affectui.example', subject: 'New sign-in from an unknown device', body: 'We noticed a sign-in to the admin account from a new device in Lisbon, Portugal.', group: 'needs', label: 'Security', when: '1h', unread: true },
+  { id: 'm4', from: 'Jonas Weber', email: 'jonas@billing.example', subject: 'Invoice #2041 shows the wrong VAT number', body: 'The invoice we got this morning has our old VAT number on it.', group: 'drafted', label: 'Billing', when: '6m', draft: 'I attached a corrected invoice with the current VAT number.' },
+  { id: 'm5', from: 'Aiko Tanaka', email: 'aiko@product.example', subject: 'Question about the API rate limits', body: "We're planning a bigger import next week – around 2 million records.", group: 'drafted', label: 'Product', when: '34m', draft: 'A one-day raise is available. I drafted the steps.' },
+  { id: 'm6', from: 'Lena Fischer', email: 'lena@customer.example', subject: "Can we move Thursday's demo?", body: 'Could we move the demo from Thursday 2pm to Friday morning?', group: 'drafted', label: 'Customer', when: '1h', draft: 'Friday 10:00 works. I drafted the confirmation.' },
+  { id: 'm7', from: 'Tom Okafor', email: 'tom@team.example', subject: 'Notes from the design review', body: 'The new onboarding is good to go, the settings pages need one more pass on spacing.', group: 'drafted', label: 'Team', when: '3h', draft: 'Thanks Tom. I drafted a reply with the spacing follow-up.' },
+  { id: 'm8', from: 'Ledgerly', email: 'hello@ledgerly.example', subject: 'Your December statement is ready', body: 'Your statement for December is ready to download. Total charged: $1,284.00 across 3 cards.', group: 'updates', label: 'Billing', when: '4h', attachment: 'Statement-Dec.pdf' },
+  { id: 'm9', from: 'Orbit Freight', email: 'news@orbit.example', subject: "We're now shipping to 4 new countries", body: 'Starting today we ship to Poland, Czechia, Austria and Hungary.', group: 'updates', label: 'Product', when: '6h' },
+  { id: 'm10', from: 'Northwind', email: 'ops@northwind.example', subject: 'Workspace export finished', body: 'The weekly export finished and is ready to download.', group: 'updates', label: 'Customer', when: '8h' },
+  { id: 'm11', from: 'Status page', email: 'status@affectui.example', subject: 'Scheduled maintenance on Sunday', body: 'We will pause writes for 20 minutes on Sunday at 02:00 UTC.', group: 'updates', label: 'Team', when: '1d' },
+];
+
+export function MailInboxScreen({ mail = MAIL, onSend, empty, loading, ...base }: ScreenBaseProps & { mail?: MailItem[]; onSend?: (mail: MailItem, text: string) => void }) {
   const groups = [
-    { title: 'Needs you', items: [{ id: 'm1', from: 'Dana Whitfield', subject: 'Two hours without exports', preview: 'Can you refund this month?', body: 'The export job sat for two hours. Can you refund this month?', unread: true, label: 'customer' }] },
-    { title: 'Drafted', items: [{ id: 'm2', from: 'Support', subject: 'Re: Two hours without exports', preview: 'One month of credit is inside the policy.', body: 'One month of credit is inside the policy. I drafted the reply for you to send.', unread: false, label: 'customer' }] },
-    { title: 'Updates', items: [{ id: 'm3', from: 'Billing', subject: 'Invoice paid', preview: 'Northwind paid invoice 1842.', body: 'Northwind paid invoice 1842 this morning.', unread: false, label: 'billing' }] },
-  ];
+    { id: 'needs', title: 'Needs you' },
+    { id: 'drafted', title: 'Reply drafted' },
+    { id: 'updates', title: 'Updates' },
+  ] as const;
   const [folded, setFolded] = useState<string[]>([]);
-  const [open, setOpen] = useState<(typeof groups)[number]['items'][number] | null>(null);
-  const [reply, setReply] = useState('One month of credit is inside the policy.');
+  const [open, setOpen] = useState<MailItem | null>(null);
+  const [reply, setReply] = useState('');
   const [sent, setSent] = useState('');
-  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [active, setActive] = useState(0);
+  const [menu, setMenu] = useState<string | null>(null);
+  const visible = mail;
+  const openMail = (item: MailItem) => {
+    setOpen(item);
+    setReply(item.draft ?? '');
+  };
   return (
     <Guard
-      title="Smart inbox"
-      emptyTitle="Inbox empty"
+      title="Mail / Inbox"
+      emptyTitle="Inbox zero"
       {...base}
+      empty={false}
+      loading={false}
+      nav={['Inbox 4', 'Starred', 'Drafts 4', 'Sent', 'Archive']}
+      projects={['Customers', 'Billing', 'Product']}
+      defaultWorkOpen={Boolean(open)}
+      workTitle={open?.subject}
       work={
         open ? (
           <div className="space-y-2 text-sm">
-            <h2 className="font-semibold">{open.subject}</h2>
-            <p>{open.from} · {open.label}</p>
+            <h2 className="font-semibold" dir="auto">{open.subject}</h2>
+            <p dir="auto">{open.from} · {open.label}</p>
             <p>{open.body}</p>
+            {open.attachment ? <button type="button" className="underline">{open.attachment}</button> : null}
             <label className="grid gap-1">
               Reply
               <textarea
@@ -637,32 +785,85 @@ export function MailInboxScreen(base: ScreenBaseProps) {
                 value={reply}
                 onChange={(event) => setReply(event.target.value)}
                 onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') setSent(`Sent to ${open.from}`);
+                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                    onSend?.(open, reply);
+                    setSent(`Sent to ${open.from}`);
+                  }
                 }}
               />
             </label>
-            <Button size="sm" onClick={() => setSent(`Sent to ${open.from}`)}>Send</Button>
+            <Button size="sm" onClick={() => { onSend?.(open, reply); setSent(`Sent to ${open.from}`); }}>Send</Button>
             {sent ? <p role="status">{sent}</p> : null}
           </div>
-        ) : (
-          <p className="text-sm text-slate-500">Open a mail to read it and send the draft.</p>
-        )
+        ) : undefined
       }
     >
-      <input aria-label="Search mail" className="mb-3 h-9 w-full rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
-      {groups.map((group) => (
-        <section key={group.title} className="mb-3 rounded-2xl border bg-white">
-          <button type="button" aria-expanded={!folded.includes(group.title)} className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold" onClick={() => setFolded((rows) => rows.includes(group.title) ? rows.filter((item) => item !== group.title) : [...rows, group.title])}>
-            {group.title} {group.items.length}
-          </button>
-          {folded.includes(group.title) ? null : group.items.filter((item) => `${item.from} ${item.subject}`.toLowerCase().includes(query.toLowerCase())).map((item) => (
-            <button key={item.id} type="button" className="block w-full border-t px-3 py-2 text-left text-sm" onClick={() => setOpen(item)}>
-              <p className={cn('font-medium', item.unread && 'font-semibold')}>{item.unread ? 'Unread · ' : ''}{item.from} · {item.subject}</p>
-              <p className="text-slate-500">{item.preview}</p>
-            </button>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <p className="text-sm text-slate-500">Mail / Inbox · hello@affectui.com</p>
+        <Button size="sm" variant="secondary">Filter</Button>
+        <Button size="sm" variant="secondary">Smart inbox</Button>
+        <Button size="sm">New mail</Button>
+        {picked.length ? <p className="text-xs" aria-live="polite">{picked.length} picked</p> : null}
+      </div>
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading mail" className="h-24 rounded-xl bg-slate-100" /> : null}
+      {empty || !visible.length ? <ScreenEmpty title="Inbox zero" description="New mail shows up here." /> : null}
+      {!loading && !empty && visible.length ? (
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th className="py-2"><input type="checkbox" aria-label="Select all" checked={picked.length === visible.length} ref={(node) => { if (node) node.indeterminate = picked.length > 0 && picked.length < visible.length; }} onChange={() => setPicked(picked.length === visible.length ? [] : visible.map((item) => item.id))} /></th>
+              <th>From</th>
+              <th>Message</th>
+              <th>Label</th>
+              <th>Received</th>
+            </tr>
+          </thead>
+          <tbody
+            tabIndex={0}
+            aria-label="Mail list"
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') { event.preventDefault(); setActive((value) => Math.min(visible.length - 1, value + 1)); }
+              if (event.key === 'ArrowUp') { event.preventDefault(); setActive((value) => Math.max(0, value - 1)); }
+              if (event.key === 'Home') { event.preventDefault(); setActive(0); }
+              if (event.key === 'End') { event.preventDefault(); setActive(visible.length - 1); }
+              if (event.key === 'Enter') { event.preventDefault(); openMail(visible[active]); }
+              if (event.key === ' ') { event.preventDefault(); const id = visible[active].id; setPicked((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]); }
+              if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') { event.preventDefault(); setMenu(visible[active].id); }
+            }}
+          >
+            {groups.map((group) => (
+              <Fragment key={group.id}>
+                <tr>
+                  <td colSpan={5}>
+                    <button type="button" aria-expanded={!folded.includes(group.id)} className="flex w-full items-center justify-between py-2 text-sm font-semibold" onClick={() => setFolded((rows) => rows.includes(group.id) ? rows.filter((item) => item !== group.id) : [...rows, group.id])}>
+                      {group.title} {visible.filter((item) => item.group === group.id).length}
+                    </button>
+                  </td>
+                </tr>
+                {folded.includes(group.id) ? null : visible.filter((item) => item.group === group.id).map((item) => {
+                  const index = visible.findIndex((row) => row.id === item.id);
+                  return (
+                    <tr key={item.id} aria-selected={picked.includes(item.id)} className={cn(index === active && 'bg-blue-50')} onClick={() => { setActive(index); openMail(item); }}>
+                      <td className="py-2"><input type="checkbox" aria-label={`Pick ${item.subject}`} checked={picked.includes(item.id)} onChange={() => setPicked((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} onClick={(event) => event.stopPropagation()} /></td>
+                      <td dir="auto" className={item.unread ? 'font-semibold' : ''}>{item.unread ? <span className="mr-1 text-blue-600" aria-label="Unread">●</span> : null}{item.from}</td>
+                      <td dir="auto" className="max-w-xl"><span className="font-medium">{item.subject}</span> <span className="text-slate-500">{item.body}</span>{item.attachment ? <span className="ml-1 text-xs">Attachment: {item.attachment}</span> : null}{item.draft ? <span className="ml-1 text-xs">Draft ready</span> : null}</td>
+                      <td>{item.label}</td>
+                      <td>{item.when}</td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {menu ? (
+        <div role="menu" aria-label="Mail actions" className="mt-2 rounded-xl border bg-white p-1 text-sm shadow-md">
+          {['Mark as read', 'Star', 'Label', 'Move to a group', 'Snooze', 'Archive', 'Delete'].map((item) => (
+            <button key={item} type="button" role="menuitem" className="block w-full rounded-md px-2 py-1 text-left" onClick={() => setMenu(null)}>{item}</button>
           ))}
-        </section>
-      ))}
+        </div>
+      ) : null}
     </Guard>
   );
 }

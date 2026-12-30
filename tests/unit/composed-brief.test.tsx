@@ -6,7 +6,11 @@ import { DataTable } from '../../src/components/library/data-table';
 import { DecisionInbox } from '../../src/components/library/decision-inbox';
 import { FilterMenu } from '../../src/components/library/filter-menu';
 import { Pagination } from '../../src/components/library/pagination';
-import { AppShellInsetScreen } from '../../src/screens/workspace-screens';
+import { AppShellInsetScreen, CRMScreen, KanbanBoardScreen, MailInboxScreen } from '../../src/screens/workspace-screens';
+import { Calendar } from '../../src/components/library/calendar';
+import { StatCard } from '../../src/components/library/stat-card';
+import { ChatComposer } from '../../src/components/library/chat-composer';
+import { ApprovalCard } from '../../src/components/library/approval-card';
 
 const FILTER_GROUPS = [
   { id: 'stage', label: 'Stage', options: [{ id: 'lead', label: 'New lead' }, { id: 'qualified', label: 'Qualified' }, { id: 'proposal', label: 'Proposal sent' }, { id: 'negotiation', label: 'Negotiation' }] },
@@ -176,6 +180,142 @@ describe('App Shell brief', () => {
     screen.getByRole('separator', { name: 'Resize work area' }).focus();
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByRole('separator', { name: 'Resize sidebar' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('opens a suggested sheet, edits a cell, and keeps chats in the sidebar', async () => {
+    const user = userEvent.setup();
+    render(<AppShellInsetScreen />);
+    expect(screen.getByRole('button', { name: 'Board prep · Unread' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Chat actions for Board prep' }));
+    expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Q3 launch budget/ }));
+    const grid = screen.getByRole('grid', { name: 'budget.csv' });
+    expect(grid).toHaveAttribute('aria-activedescendant');
+    grid.focus();
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    await user.keyboard('{F2}');
+    const editor = screen.getByLabelText('budget.csv B2');
+    await user.clear(editor);
+    await user.type(editor, '15000{Enter}');
+    expect(screen.getByRole('gridcell', { name: '15000' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New tab' }));
+    await user.click(screen.getByRole('button', { name: /GEO: Generative Engine Optimization/ }));
+    expect(screen.getByRole('textbox', { name: 'geo.md' })).toBeInTheDocument();
+  });
+});
+
+describe('Calendar brief', () => {
+  it('shows the week, people, join links, and a day panel', async () => {
+    const user = userEvent.setup();
+    const onEventClick = vi.fn();
+    const { container } = render(<Calendar today="2026-02-04" date="2026-02-04" onEventClick={onEventClick} />);
+    expect(screen.getByRole('radiogroup', { name: 'Calendar view' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'week' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'Today' })).toBeDisabled();
+    expect(screen.getAllByText('Standup').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sprint planning').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Join on Google Meet').length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole('button', { name: 'Sprint planning' })[0]);
+    expect(onEventClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'sprint' }));
+    expect(screen.getByLabelText('Day details')).toHaveTextContent('Sprint planning');
+    await user.click(screen.getByRole('radio', { name: 'month' }));
+    expect(screen.getByRole('button', { name: /February 4, 2026, 2 meetings/ })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Stat Card brief', () => {
+  it('announces the final value and change, and can open as a button', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<StatCard label="Spend" value={2600} format={(value) => `$${(value / 1000).toFixed(1)}k`} change={16.5} changeLabel="vs last week" onClick={onClick} />);
+    expect(screen.getByRole('button', { name: /Spend \$2.6k up 16.5% vs last week/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Spend/ }));
+    expect(onClick).toHaveBeenCalled();
+  });
+});
+
+describe('Chat Composer brief', () => {
+  it('sends on Enter, opens menus from the keyboard, and connects apps', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    const onAppsChange = vi.fn();
+    render(<ChatComposer onSend={onSend} onAppsChange={onAppsChange} />);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('menu', { name: 'Add' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.type(screen.getByRole('textbox', { name: 'Start by typing...' }), 'Ship the recap');
+    await user.keyboard('{Enter}');
+    expect(onSend).toHaveBeenCalledWith('Ship the recap', expect.objectContaining({ model: 'auto' }));
+    await user.click(screen.getByRole('button', { name: /Connect apps/ }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Slack/ }));
+    expect(onAppsChange).toHaveBeenCalled();
+  });
+});
+
+describe('Approval Card brief', () => {
+  it('approves with the keyboard and announces the decision', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    render(<ApprovalCard title="Send campaign email" description="October product update · Newsletter" risk="medium" onApprove={onApprove} />);
+    expect(screen.getByRole('group', { name: 'Send campaign email' })).toBeInTheDocument();
+    expect(screen.getByText('Always allow this action')).toBeInTheDocument();
+    screen.getByRole('button', { name: /Approve/ }).focus();
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(onApprove).toHaveBeenCalledWith({ always: false });
+    expect(screen.getByText('Approved: Send campaign email')).toBeInTheDocument();
+  });
+});
+
+describe('Kanban brief', () => {
+  it('shows priority columns, filters, and opens a card', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<KanbanBoardScreen />);
+    expect(screen.getByRole('region', { name: 'Low priority' })).toBeInTheDocument();
+    expect(screen.getByText('Reset password flow issue')).toBeInTheDocument();
+    expect(screen.getByText('Checkout fails on Safari')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'List' }));
+    expect(screen.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Board' }));
+    await user.click(screen.getByRole('button', { name: 'Reset password flow issue' }));
+    expect(screen.getByLabelText('Title')).toHaveValue('Reset password flow issue');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Mail inbox brief', () => {
+  it('groups mail, opens a thread, and sends a draft', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    const { container } = render(<MailInboxScreen onSend={onSend} />);
+    expect(screen.getByRole('columnheader', { name: 'From' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Needs you 3/ })).toBeInTheDocument();
+    expect(screen.getByText('Priya Raman')).toBeInTheDocument();
+    expect(screen.getByText('Invoice #2041 shows the wrong VAT number')).toBeInTheDocument();
+    await user.click(screen.getByText('Priya Raman'));
+    expect(screen.getByRole('heading', { name: /Contract renewal/ })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reply'), 'We can keep the annual price.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalled();
+    expect(screen.getByText('Sent to Priya Raman')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('CRM brief', () => {
+  it('shows the public company table and switches views', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<CRMScreen />);
+    expect(screen.getByText('Sales / Head of Sales')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Company CRM' })).toBeInTheDocument();
+    expect(screen.getByText('Notion')).toBeInTheDocument();
+    expect(screen.getByText('notion.so')).toBeInTheDocument();
+    expect(screen.getAllByText('Mara Klein').length).toBeGreaterThan(0);
+    expect(screen.getByText('48,000')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Renewals' }));
+    expect(screen.getByRole('tab', { name: 'Renewals' })).toHaveAttribute('aria-selected', 'true');
     expect(await axe(container)).toHaveNoViolations();
   });
 });

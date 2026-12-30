@@ -100,7 +100,26 @@ export function LibraryGallery() {
               ]}
             />
           ) : null}
-          {!HAND.has(slug) && Comp != null && !['data-table', 'filter-menu', 'pagination', 'decision-inbox'].includes(slug) ? (
+          {!HAND.has(slug) && Comp != null && slug === 'calendar' ? (
+            <Comp
+              events={[
+                { id: 'standup', title: 'Standup', start: '2026-02-04T09:00', end: '2026-02-04T09:15', people: [{ name: 'Alex Morgan' }, { name: 'Priya Shah' }] },
+                { id: 'sprint', title: 'Sprint planning', start: '2026-02-04T10:00', end: '2026-02-04T11:30', people: [{ name: 'Alex Morgan' }, { name: 'Jonas Weber' }], link: { label: 'Join on Google Meet', href: '#meet' } },
+                { id: 'lunch', title: 'Lunch with Mara', start: '2026-02-05T13:00', end: '2026-02-05T14:00', tone: 'orange', people: [{ name: 'Mara Klein' }] },
+                { id: 'interview', title: 'Interview – Senior engineer', start: '2026-02-06T15:00', end: '2026-02-06T16:00', tone: 'violet', people: [{ name: 'Priya Shah' }], link: { label: 'Join on Zoom', href: '#zoom' } },
+              ]}
+              today="2026-02-04"
+              date="2026-02-04"
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'stat-card' ? (
+            <Comp label="Spend" value={2600} format={(value: number) => `$${(value / 1000).toFixed(1)}k`} change={16.5} changeLabel="vs last week" />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'chat-composer' ? <Comp /> : null}
+          {!HAND.has(slug) && Comp != null && slug === 'approval-card' ? (
+            <Comp title="Send campaign email" description="October product update · Newsletter" risk="medium" details={[{ label: 'Subject', value: "What's new in October" }, { label: 'Send', value: 'Today, 9:00 AM' }]} />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && !['data-table', 'filter-menu', 'pagination', 'decision-inbox', 'calendar', 'stat-card', 'chat-composer', 'approval-card'].includes(slug) ? (
             <Comp
               title={current.name}
               name={current.name}

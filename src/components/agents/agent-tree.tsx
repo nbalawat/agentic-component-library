@@ -358,7 +358,7 @@ export function AgentTree({
           activeId={active?.id}
         />
       </div>
-      <Dialog open={!!active} onClose={() => setActive(null)} title={active?.name}>
+      <Dialog open={!!active} onClose={() => setActive(null)} title={active?.name} initialFocus="[data-resolve-first]">
         {active ? (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">{active.task}</p>
@@ -367,6 +367,7 @@ export function AgentTree({
               {answers.map((action) => (
                 <Button
                   key={action}
+                  data-resolve-first={action === answers[0] ? 'true' : undefined}
                   variant={action === 'retry' || action === 'approve' ? 'primary' : 'secondary'}
                   onClick={() => {
                     onResolve?.(active, action);

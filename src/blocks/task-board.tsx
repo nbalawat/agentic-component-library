@@ -3,6 +3,7 @@ import { Badge } from '../components/library/badge';
 import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { Dialog } from '../components/library/dialog';
+import { EmptyState } from '../components/library/empty-state';
 import { cn } from '../lib/cn';
 
 export type Task = {
@@ -15,6 +16,7 @@ export type Task = {
   assignee?: string;
   dueIn?: number;
   created?: string;
+  starred?: boolean;
 };
 
 export type TaskBoardProps = {
@@ -48,8 +50,8 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ status: string; title: string } | null>(null);
   const visible = useMemo(
-    () => tasks.filter((task) => task.title.toLowerCase().includes(query.toLowerCase()) && (!labelFilter || task.labels?.includes(labelFilter))),
-    [tasks, query, labelFilter],
+    () => tasks.filter((task) => task.title.toLowerCase().includes(query.toLowerCase()) && (!labelFilter || task.labels?.includes(labelFilter)) && (!starred || task.starred)),
+    [tasks, query, labelFilter, starred],
   );
   const open = tasks.find((task) => task.key === openKey) ?? null;
 
@@ -116,8 +118,9 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
           ) : null}
         </div>
         <Button variant="secondary" aria-pressed={compact} onClick={() => setCompact((value) => !value)}>Compact</Button>
-        <Button variant="secondary" aria-pressed={starred} onClick={() => setStarred((value) => !value)}>Starred</Button>
+        <Button variant="secondary" aria-pressed={starred} className={starred ? 'bg-slate-900 text-white' : undefined} onClick={() => setStarred((value) => !value)}>Starred</Button>
       </div>
+      {starred && !visible.length ? <EmptyState title="No starred tasks" description="Star a task to keep it in this view." /> : null}
       <div className="flex gap-3 overflow-x-auto">
         {statuses.map((status) => {
           const column = visible.filter((task) => task.status === status.id);
@@ -156,7 +159,7 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
                       }}
                     >
                       <div className="text-xs text-slate-500">{task.key}</div>
-                      <div className="truncate text-sm">{task.title}</div>
+                      <div className="truncate text-sm">{task.starred ? 'Starred · ' : ''}{task.title}</div>
                       {!compact ? (
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           {(task.labels ?? []).slice(0, 3).map((id) => <Badge key={id}>{labels.find((label) => label.id === id)?.label ?? id}</Badge>)}
@@ -250,6 +253,9 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
               </div>
             </fieldset>
             <p className="text-sm text-slate-500">Assignee: {people.find((person) => person.id === open.assignee)?.name ?? 'Unassigned'}</p>
+            <Button variant="secondary" aria-pressed={Boolean(open.starred)} onClick={() => update(tasks.map((task) => (task.key === open.key ? { ...task, starred: !task.starred } : task)))}>
+              {open.starred ? 'Unstar' : 'Star'}
+            </Button>
             <Button variant="destructive" onClick={() => { update(tasks.filter((task) => task.key !== open.key)); setOpenKey(null); }}>Delete</Button>
           </div>
         ) : null}

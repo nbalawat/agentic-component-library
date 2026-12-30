@@ -140,7 +140,7 @@ export function TestimonialWall({ items, columns = 3, speed = 28, pauseOnHover =
     <section
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
-      className={cn('grid gap-3 dark:text-slate-100', count === 1 ? 'grid-cols-1' : count === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3', className)}
+      className={cn('grid gap-3 dark:text-slate-100', count === 1 ? 'grid-cols-1' : count === 2 ? 'grid-cols-2' : 'grid-cols-1 min-[480px]:grid-cols-2 min-[740px]:grid-cols-3', className)}
     >
       {cols.map((col, index) =>
         reduced ? (

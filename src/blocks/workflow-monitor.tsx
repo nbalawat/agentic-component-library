@@ -21,7 +21,7 @@ export type WorkflowMonitorProps = {
   className?: string;
 };
 
-export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now, onShift, onOpen, onTakeOver, onHandBack, className }: WorkflowMonitorProps) {
+export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now, labels, onShift, onOpen, onTakeOver, onHandBack, className }: WorkflowMonitorProps) {
   const [open, setOpen] = useState<string | null>(null);
   const opened = runs.find((run) => run.id === open);
   return (
@@ -57,7 +57,7 @@ export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now
         </ComputerUse>
       </div>
       <div className="bg-slate-50 p-3">
-        <WorkflowRunTimeline title="Log" runs={runs} from={from} to={to} now={now} onOpen={(id) => { setOpen(String(id)); onOpen?.(String(id)); }} />
+        <WorkflowRunTimeline title="Log" runs={runs} from={from} to={to} now={now} labels={labels} onShift={onShift} onOpen={(id) => { setOpen(String(id)); onOpen?.(String(id)); }} />
         {opened ? <p className="mt-2 text-sm text-slate-500">{opened.title ?? opened.name} · {opened.status}{opened.phases?.length ? ` · ${opened.phases.length} actions` : ''}</p> : null}
       </div>
     </section>

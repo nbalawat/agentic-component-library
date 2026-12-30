@@ -59,7 +59,7 @@ export function AgentSteering({
           <li key={note.id} className="flex items-center justify-between text-sm">
             <span>{note.text}</span>
             <span className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => { onInterrupt?.(note.text, note.id); setLive(`Applied now: ${note.text}`); }}>Now</Button>
+              <Button size="sm" variant="ghost" aria-label={`Apply now: ${note.text}`} onClick={() => { onInterrupt?.(note.text, note.id); setLive(`Applied now: ${note.text}`); }}>Now</Button>
               <Button size="sm" variant="ghost" aria-label={`Remove ${note.text}`} onClick={() => onRemove?.(note.id)}>✕</Button>
             </span>
           </li>
@@ -103,7 +103,7 @@ export function AgentSteering({
           <Button type="submit" className="shrink-0" aria-label="Queue for the next step">Queue</Button>
         </form>
       ) : null}
-      <p id="steer-hint" className="mt-1 text-xs text-slate-500">Enter queues the note. Ctrl+Enter applies it now. Escape clears the field.</p>
+      <p id="steer-hint" className="mt-1 text-xs text-slate-500">Enter queues the note. Ctrl+Enter applies it now. Shift+Enter starts a new line. Escape clears the field.</p>
       <div className="mt-2">
         {status === 'running' && onPause ? <Button variant="secondary" aria-label="Pause" onClick={onPause}>Pause</Button> : null}
         {status === 'paused' && onResume ? <Button variant="secondary" aria-label="Resume" onClick={onResume}>Resume</Button> : null}

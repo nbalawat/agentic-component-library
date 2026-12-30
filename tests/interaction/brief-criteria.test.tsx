@@ -8,7 +8,10 @@ import { AgentTree } from '../../src/components/agents/agent-tree';
 import { AgentRecap } from '../../src/components/library/agent-recap';
 import { ChatComposer } from '../../src/components/library/chat-composer';
 import { ComputerUse } from '../../src/components/library/computer-use';
+import { CollaborationStream } from '../../src/components/library/collaboration-stream';
+import { ContextWindow } from '../../src/components/library/context-window';
 import { LatencyRange } from '../../src/components/library/latency-range';
+import { RunTransit } from '../../src/components/library/run-transit';
 import { RunWindow } from '../../src/components/library/run-window';
 import { TokenBudget } from '../../src/components/library/token-budget';
 import { ToolActivity } from '../../src/components/library/tool-activity';
@@ -81,6 +84,7 @@ describe('brief criteria that must stay observable', () => {
     );
     expect(container.querySelector('[data-clock="slide"]')).not.toBeNull();
     expect(container.querySelector('[data-handoff="writer"]')).not.toBeNull();
+    expect(container.querySelector('[data-flow="flow"]')).not.toBeNull();
     expect(screen.getByText('Hands off to writer')).toBeInTheDocument();
   });
 
@@ -202,6 +206,58 @@ describe('brief criteria that must stay observable', () => {
     expect(screen.getByRole('slider', { name: /09:01 to 11:01/ })).toBeInTheDocument();
   });
 
+  it('Run Transit twinkles the mark while the job is running', () => {
+    const { container } = render(<RunTransit title="Migration" from="Postgres" to="Warehouse" progress={0.4} status="running" agent={{ name: 'Mover' }} />);
+    expect(screen.getByRole('progressbar', { name: /Mover carrying Migration/ })).toHaveAttribute('aria-valuenow', '40');
+    expect(container.querySelector('[data-mark="twinkle"]')).not.toBeNull();
+  });
+
+  it('Collaboration Stream jumps to the message a reply answers', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <CollaborationStream
+        agents={[{ id: 'writer', name: 'Writer' }]}
+        messages={[
+          { id: 'm1', from: 'writer', to: 'you', text: 'Need a decision' },
+          { id: 'm2', from: 'you', to: 'writer', text: 'Ship it', replyTo: 'm1' },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Reply to m1' }));
+    expect(container.querySelector('[data-lit="true"]')).not.toBeNull();
+  });
+
+  it('Collaboration Stream sends from the composer and names an agent with @', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(
+      <CollaborationStream
+        agents={[{ id: 'writer', name: 'Writer' }]}
+        messages={[{ id: 'm1', from: 'writer', to: 'you', text: 'Need a decision' }]}
+        onSend={onSend}
+      />,
+    );
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Ship it @Writer');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ text: 'Ship it @Writer', to: 'writer' }));
+  });
+
+  it('Context Window removes a file and announces compacting', async () => {
+    const user = userEvent.setup();
+    const onRemoveItem = vi.fn();
+    render(
+      <ContextWindow
+        title="Shared context"
+        limit={1000}
+        parts={[{ id: 'files', name: 'Files', tokens: 200, items: [{ id: 'csv', name: 'pricing-table.csv', tokens: 80 }] }]}
+        onRemoveItem={onRemoveItem}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /Files/ }));
+    await user.click(screen.getByRole('button', { name: 'Remove pricing-table.csv' }));
+    expect(onRemoveItem).toHaveBeenCalledWith('csv');
+  });
+
   it('chart cards switch to the still end state when motion is reduced', async () => {
     setReducedMotion(true);
     const { container } = render(
@@ -210,10 +266,11 @@ describe('brief criteria that must stay observable', () => {
         <TokenBudget title="Tokens" limit={200} runs={[{ name: 'Mon', value: 120 }]} />
         <ToolActivity title="Tools" tools={[{ id: 'hub', name: 'HubSpot' }]} days={[{ label: '13', counts: { hub: 4 } }]} />
         <RunWindow title="Window" start={9} end={11} now={10} />
+        <RunTransit title="Migration" from="Postgres" to="Warehouse" progress={0.4} status="running" />
       </>,
     );
     await waitFor(() => {
-      expect(container.querySelectorAll('[data-motion="still"]').length).toBe(4);
+      expect(container.querySelectorAll('[data-motion="still"]').length).toBe(5);
     });
     setReducedMotion(false);
   });
@@ -296,6 +353,9 @@ describe('each block asserts a named brief criterion', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(card).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Starred' }));
+    expect(screen.getByRole('button', { name: /Fix checkout coupon/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Write pricing copy/ })).not.toBeInTheDocument();
   });
 
   it('Mission Control filter is a radio group and arrows change it', async () => {
@@ -352,6 +412,7 @@ describe('each block asserts a named brief criterion', () => {
     expect(screen.getByRole('region', { name: 'Vendor onboarding' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Take over' }));
     expect(screen.getByRole('button', { name: 'Hand back' })).toBeInTheDocument();
+    expect(screen.getByText('Page')).toBeInTheDocument();
   });
 
   it('Logo Marquee and Testimonial Wall name their regions', () => {

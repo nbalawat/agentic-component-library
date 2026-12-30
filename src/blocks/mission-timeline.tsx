@@ -27,6 +27,7 @@ export type MissionTimelineProps = {
   onApprove?: (agent: MissionAgent) => void;
   onReject?: (agent: MissionAgent) => void;
   onRetry?: (agent: MissionAgent) => void;
+  onDismiss?: (agent: MissionAgent) => void;
   title?: string;
   className?: string;
 };
@@ -43,6 +44,7 @@ export function MissionTimeline({
   onApprove,
   onReject,
   onRetry,
+  onDismiss,
   title = 'Mission timeline',
   className,
 }: MissionTimelineProps) {
@@ -118,7 +120,10 @@ export function MissionTimeline({
                         <Button size="sm" variant="secondary" onClick={() => onReject?.(agent)}>Reject</Button>
                       </>
                     ) : (
-                      <Button size="sm" onClick={() => onRetry?.(agent)}>Retry</Button>
+                      <>
+                        <Button size="sm" onClick={() => onRetry?.(agent)}>Retry</Button>
+                        <Button size="sm" variant="secondary" onClick={() => onDismiss?.(agent)}>Dismiss</Button>
+                      </>
                     )}
                   </div>
                 ) : null}

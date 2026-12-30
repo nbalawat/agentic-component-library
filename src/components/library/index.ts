@@ -188,7 +188,7 @@ export { SegmentedControl } from './segmented-control';
 export { Select } from './select';
 export { Separator } from './separator';
 export { SetupGuide } from './setup-guide';
-export { Skeleton } from './skeleton';
+export { Skeleton, Loading } from './skeleton';
 export { SmartRecommendation } from './smart-recommendation';
 export { Spinner } from './spinner';
 export { StatCard } from './stat-card';

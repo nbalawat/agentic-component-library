@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type AgentTimeSplitProps = {
@@ -40,14 +41,15 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
   const count = Math.min(160, Math.max(12, ticks));
   const shown = (value: number) => (typeof formatDuration === 'function' ? String(formatDuration(value as never) ?? value) : `${value}`);
   const [hot, setHot] = useState<string | null>(null);
+  const reduced = usePrefersReducedMotion();
   const marks = list.flatMap((slice, index) => {
     const n = Math.max(slice.value ? 1 : 0, Math.round((slice.value / total) * count));
     return Array.from({ length: n }, (_, tick) => ({ key: `${slice.id}-${tick}`, color: COLORS[index % COLORS.length], id: slice.id }));
   }).slice(0, count);
   return (
-    <section aria-label={title} className={cn('@container rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'wave'} className={cn('@container rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         <div className="flex items-center gap-2">
           {live ? <span className="text-xs text-sky-700">Live</span> : null}
           {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
@@ -56,7 +58,7 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
       <p className="mt-1 text-2xl font-semibold tabular-nums">{shown(list.reduce((sum, slice) => sum + slice.value, 0))}<span className="ml-1 text-sm font-normal text-slate-500">hours this week</span></p>
       <div className="mt-3 flex h-8 items-end gap-px" aria-hidden>
         {marks.map((mark) => (
-          <span key={mark.key} className={cn('w-full rounded-sm', mark.color, hot && hot !== mark.id && 'opacity-30', live && mark.id === list[0]?.id && 'animate-pulse')} style={{ height: '100%' }} />
+          <span key={mark.key} className={cn('w-full rounded-sm', mark.color, hot && hot !== mark.id && 'opacity-30', live && mark.id === list[0]?.id && !reduced && 'animate-pulse')} style={{ height: '100%' }} />
         ))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">
@@ -64,6 +66,7 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
           <li key={slice.id}>
             <button
               type="button"
+              aria-label={`${slice.name}, ${shown(slice.value)}, ${shares[list.indexOf(slice)]}%`}
               className={cn('flex w-full justify-between rounded px-1', hot === slice.id && 'bg-slate-50')}
               onFocus={() => setHot(slice.id)}
               onBlur={() => setHot(null)}

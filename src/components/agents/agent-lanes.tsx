@@ -124,7 +124,7 @@ export function AgentLanes({
                       <>
                         <span className="sr-only">Hands off to {task.handoffTo}</span>
                         <svg aria-hidden data-handoff={task.handoffTo} className="pointer-events-none absolute left-full top-3 h-8 w-10 overflow-visible">
-                          <path d="M 0 8 C 16 8, 16 24, 36 24" fill="none" stroke="#38bdf8" strokeWidth="1.5" className={reduced ? undefined : 'transition-all'} />
+                          <path d="M 0 8 C 16 8, 16 24, 36 24" fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray={reduced ? undefined : '4 3'} className={reduced ? undefined : 'animate-pulse'} data-flow={reduced ? 'still' : 'flow'} />
                         </svg>
                       </>
                     ) : null}

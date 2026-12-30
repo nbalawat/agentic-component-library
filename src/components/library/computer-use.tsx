@@ -63,7 +63,14 @@ export function ComputerUse({
           <span className="h-2 w-2 rounded-full bg-emerald-300" />
         </span>
         <span className="truncate">{url ?? 'about:blank'}</span>
-        <span className="ml-auto truncate">{who}{modelName ? ` · ${modelName}` : ''}</span>
+        <span className="ml-auto flex min-w-0 items-center gap-1 truncate">
+          {status === 'running' && !yours ? (
+            <span className={cn('grid h-3 w-3 grid-cols-3 gap-px', !reduced && 'pixel-twinkle')} aria-hidden data-mark={reduced ? 'still' : 'twinkle'}>
+              {Array.from({ length: 9 }, (_, index) => <span key={index} className="rounded-[1px] bg-slate-700" />)}
+            </span>
+          ) : null}
+          {who}{modelName ? ` · ${modelName}` : ''}
+        </span>
         <span aria-live="polite" className="rounded-full bg-white px-2 py-0.5 text-slate-700">{badge}</span>
         {yours ? (
           <Button size="sm" variant="secondary" onClick={() => { setHeld('agent'); onHandBack?.(); }}>Hand back</Button>
@@ -103,7 +110,7 @@ export function ComputerUse({
         </div>
         <ol aria-label="Steps" className="space-y-2 text-sm">
           {list.map((step, index) => (
-            <li key={step.title} aria-current={index === current ? 'step' : undefined} className={cn('rounded-md border px-2 py-1', index === current && 'border-sky-400 bg-sky-50')}>
+            <li key={step.title} aria-current={index === current ? 'step' : undefined} className={cn('rounded-md border px-2 py-1', index === current ? 'border-sky-400 bg-sky-50' : 'sr-only')}>
               <span className="block truncate">{index + 1}. {step.title}</span>
               <span className="text-xs text-slate-500">{stepState(index)}</span>
             </li>

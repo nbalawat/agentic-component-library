@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type ContextWindowProps = {
@@ -18,8 +19,16 @@ export type ContextWindowProps = {
   children?: React.ReactNode;
 };
 
-export function ContextWindow({ parts, limit = 1, title = 'Shared context', model, cells = 48, onCompact, warnAt = 0.8, className, children }: ContextWindowProps) {
-  const [rows, setRows] = useState(() => asRecords(parts).map((part) => ({ id: text(part.id, text(part.name, 'Part')), name: text(part.label, text(part.name, 'Part')), tokens: num(part.tokens, num(part.value)) })));
+export function ContextWindow({ parts, limit = 1, title = 'Shared context', model, cells = 48, onCompact, onRemoveItem, warnAt = 0.8, className, children }: ContextWindowProps) {
+  const reduced = usePrefersReducedMotion();
+  const [rows, setRows] = useState(() => asRecords(parts).map((part) => ({
+    id: text(part.id, text(part.name, 'Part')),
+    name: text(part.label, text(part.name, 'Part')),
+    tokens: num(part.tokens, num(part.value)),
+    items: asRecords(part.items).map((item, index) => ({ id: text(item.id, String(index)), name: text(item.name, text(item.label, `Item ${index + 1}`)), tokens: num(item.tokens) })),
+  })));
+  const [open, setOpen] = useState<string | null>(null);
+  const [compacting, setCompacting] = useState(false);
   const used = rows.reduce((sum, row) => sum + row.tokens, 0);
   const filled = Math.round((used / Math.max(1, limit)) * cells);
   const share = used / Math.max(1, limit);
@@ -37,7 +46,7 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
   const [compacted, setCompacted] = useState(false);
   const [live, setLive] = useState(`${used.toLocaleString()} of ${limit.toLocaleString()} tokens used`);
   return (
-    <section aria-label={title} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'sweep'} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {model ? <span className="text-xs text-slate-500">{model}</span> : null}
@@ -46,16 +55,29 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
       <p className="sr-only">{used.toLocaleString()} of {limit.toLocaleString()} tokens used, {Math.round(share * 100)} percent</p>
       <div className="mt-2 grid grid-cols-12 gap-1" aria-hidden>
         {Array.from({ length: cells }, (_, index) => (
-          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100 dark:bg-slate-700', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30')} />
+          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100 dark:bg-slate-700', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30', compacting && !reduced && 'animate-pulse')} />
         ))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">
         {rows.map((row) => (
           <li key={row.id}>
-            <button type="button" className={cn('flex w-full justify-between rounded px-1', hot === row.name && 'bg-sky-50')} onMouseEnter={() => setHot(row.name)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(row.name)} onBlur={() => setHot(null)}>
+            <button type="button" aria-expanded={row.items.length ? open === row.id : undefined} className={cn('flex w-full justify-between rounded px-1', hot === row.name && 'bg-sky-50')} onMouseEnter={() => setHot(row.name)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(row.name)} onBlur={() => setHot(null)} onClick={() => row.items.length && setOpen(open === row.id ? null : row.id)}>
               <span>{row.name}</span>
               <span className="text-slate-500">{row.tokens.toLocaleString()}</span>
             </button>
+            {row.items.length ? (
+              <ul hidden={open !== row.id} {...(open !== row.id ? { inert: '' } : {})} className="mt-1 space-y-1 pl-3 text-xs">
+                {row.items.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2">
+                    <span>{item.name}</span>
+                    <button type="button" aria-label={`Remove ${item.name}`} onClick={() => {
+                      setRows((current) => current.map((part) => part.id === row.id ? { ...part, items: part.items.filter((entry) => entry.id !== item.id), tokens: Math.max(0, part.tokens - item.tokens) } : part));
+                      onRemoveItem?.(item.id);
+                    }}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -65,16 +87,25 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
           type="button"
           className="rounded-md border px-2 py-1 text-xs"
           onClick={() => {
-            const conversation = rows.find((row) => /conversation/i.test(row.name));
+            const conversation = rows.find((row) => /conversation/i.test(row.name)) ?? rows[0];
             if (!conversation) return;
             const next = Math.round(conversation.tokens * 0.4);
-            setRows((current) => current.map((row) => (row.id === conversation.id ? { ...row, tokens: next } : row)));
-            setCompacted(true);
-            onCompact?.(conversation.id);
-            setLive(`Compacted ${conversation.name}. ${Math.max(0, limit - (used - conversation.tokens + next)).toLocaleString()} free`);
+            const finish = () => {
+              setRows((current) => current.map((row) => (row.id === conversation.id ? { ...row, tokens: next } : row)));
+              setCompacted(true);
+              setCompacting(false);
+              onCompact?.(conversation.id);
+              setLive(`Compacted ${conversation.name}. ${Math.max(0, limit - (used - conversation.tokens + next)).toLocaleString()} free`);
+            };
+            if (reduced) finish();
+            else {
+              setCompacting(true);
+              setLive(`Compacting ${conversation.name}`);
+              window.setTimeout(finish, 420);
+            }
           }}
         >
-          {compacted ? 'Compacted' : 'Compact'}
+          {compacting ? 'Compacting…' : compacted ? 'Compacted' : 'Compact'}
         </button>
       </div>
       <p className="sr-only" aria-live="polite">{live}</p>

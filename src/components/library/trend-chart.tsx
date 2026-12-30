@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { num, seriesFrom, text } from './chart-data';
 
 export type TrendChartProps = {
@@ -73,6 +74,7 @@ export function TrendChart({
   const tips = (tooltipLabels ?? names).map((item) => String(item));
   const spark = variant === 'sparkline';
   const bars = variant === 'bar' || variant === 'bars';
+  const reduced = usePrefersReducedMotion();
 
   const move = (next: number | null) => {
     const clamped = next === null ? null : Math.min(count - 1, Math.max(0, next));
@@ -93,7 +95,7 @@ export function TrendChart({
   const pointText = `${tips[index] ?? names[index] ?? `Point ${index + 1}`}: ${parsed.map((item) => `${item.name} ${shown(item.values[index] ?? 0, format)}`).join(', ')}`;
 
   return (
-    <figure className={cn('space-y-2', className)}>
+    <figure data-motion={reduced ? 'still' : 'draw'} className={cn('space-y-2', className)}>
       <figcaption className={cn('text-sm font-medium', spark && 'sr-only')}>{label}</figcaption>
       <div
         role="group"

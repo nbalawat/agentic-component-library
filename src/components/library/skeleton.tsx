@@ -1,1 +1,1 @@
-export { Skeleton } from '../../ui/skeleton';
+export { Skeleton, Loading } from '../../ui/skeleton';

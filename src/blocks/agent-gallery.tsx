@@ -76,7 +76,7 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, className }
               className={cn('min-w-[280px] flex-[4] rounded-2xl p-3 text-left text-white', !reduced && 'transition-all duration-300')}
               style={{ background: `linear-gradient(160deg, ${item.colors[0]}, ${item.colors[1]})` }}
             >
-              <Card className="bg-white/95 p-4 text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100">
+              <Card className={cn('bg-white/95 p-4 text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100', !reduced && 'translate-y-0 transition-transform duration-300')} data-screen={reduced ? 'still' : 'slide'}>
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div className="flex gap-1" role="tablist" aria-label={`${item.name} screen`}>
                     {TABS.map((id) => (

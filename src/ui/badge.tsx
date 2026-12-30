@@ -13,17 +13,24 @@ export function Badge({
   children,
   tone = 'neutral',
   live = false,
+  count,
+  max = 99,
   className,
+  'aria-label': ariaLabel,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   tone?: keyof typeof tones;
   live?: boolean;
+  count?: number;
+  max?: number;
   className?: string;
+  'aria-label'?: string;
 }) {
+  const shown = count === undefined ? children : count > max ? `${max}+` : String(count);
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', tones[tone], className)}>
+    <span aria-label={ariaLabel} className={cn('inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-xs font-medium tabular-nums', tones[tone], className)}>
       {live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden /> : null}
-      {children}
+      {shown}
     </span>
   );
 }

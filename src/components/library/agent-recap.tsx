@@ -80,6 +80,7 @@ export function AgentRecap({
   const [live, setLive] = useState('');
   const [hot, setHot] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(reduced);
+  const [shownCounts, setShownCounts] = useState(reduced ? null : { done: 0, needs: 0, failed: 0 });
   const undoButtons = useRef<Record<string, HTMLButtonElement | null>>({});
   useEffect(() => {
     if (reduced) {
@@ -95,6 +96,26 @@ export function AgentRecap({
     needs: list.filter((event) => event.kind === 'needs').length,
     failed: list.filter((event) => event.kind === 'failed').length,
   };
+  useEffect(() => {
+    if (reduced) {
+      setShownCounts(null);
+      return;
+    }
+    const started = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - started) / 480);
+      setShownCounts({
+        done: Math.round(counts.done * t),
+        needs: Math.round(counts.needs * t),
+        failed: Math.round(counts.failed * t),
+      });
+      if (t < 1) frame = window.requestAnimationFrame(tick);
+      else setShownCounts(null);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [counts.done, counts.failed, counts.needs, reduced]);
 
   const run = async (event: RecapEvent, action: 'primary' | 'review') => {
     setBusy(event.id);
@@ -118,7 +139,7 @@ export function AgentRecap({
           Since <time dateTime={new Date(start).toISOString()}>{new Date(start).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</time>
         </p>
       </div>
-      <p className="mt-1 text-sm dark:text-slate-100">{counts.done} done · {counts.needs} need you · {counts.failed} failed</p>
+      <p className="mt-1 text-sm dark:text-slate-100">{(shownCounts ?? counts).done} done · {(shownCounts ?? counts).needs} need you · {(shownCounts ?? counts).failed} failed</p>
       <div
         className="relative mt-3 h-16"
         aria-hidden

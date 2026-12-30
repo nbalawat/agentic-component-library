@@ -217,7 +217,7 @@ export function BlocksGallery() {
     },
   ]);
   const [tasks, setTasks] = useState<Task[]>([
-    { key: 'PR-12', title: 'Fix checkout coupon', status: 'todo', labels: ['bug'], assignee: 'lee' },
+    { key: 'PR-12', title: 'Fix checkout coupon', status: 'todo', labels: ['bug'], assignee: 'lee', starred: true },
     { key: 'PR-18', title: 'Write pricing copy', status: 'doing', labels: ['copy'], assignee: 'maya' },
     { key: 'PR-21', title: 'Ship launch checklist', status: 'done', labels: ['launch'], assignee: 'lee' },
     { key: 'PR-24', title: 'Review seat picker', status: 'doing', labels: ['launch'], assignee: 'maya' },

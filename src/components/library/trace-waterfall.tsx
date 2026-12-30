@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type TraceWaterfallProps = {
@@ -46,11 +47,23 @@ function flatten(span: Span, depth = 0, hidden = false): Array<Span & { depth: n
   return [{ ...span, depth, hidden }, ...(span.children ?? []).flatMap((child) => flatten(child, depth + 1, hidden))];
 }
 
-export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', markSlowest = true, formatCost, className, children }: TraceWaterfallProps) {
+export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', markSlowest = true, formatCost, collapsed, onCollapsedChange, openId, onOpenChange, className, children }: TraceWaterfallProps) {
   const tree = toSpan(root ?? { id: 'root', name: title, children: asRecords(root) }, 'root');
-  const [folded, setFolded] = useState<string[]>([]);
+  const [innerFolded, setInnerFolded] = useState<string[]>([]);
+  const folded = Array.isArray(collapsed) ? collapsed.map((item) => String(item)) : innerFolded;
+  const setFolded = (next: string[] | ((value: string[]) => string[])) => {
+    const value = typeof next === 'function' ? next(folded) : next;
+    if (!Array.isArray(collapsed)) setInnerFolded(value);
+    if (typeof onCollapsedChange === 'function') onCollapsedChange(value);
+  };
   const [focus, setFocus] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
+  const [innerOpen, setInnerOpen] = useState<string | null>(null);
+  const open = typeof openId === 'string' ? openId : innerOpen;
+  const setOpen = (next: string | null) => {
+    if (typeof openId !== 'string') setInnerOpen(next);
+    if (typeof onOpenChange === 'function') onOpenChange(next);
+  };
+  const treeRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => {
     const all = flatten(tree);
     const hide = new Set(folded);
@@ -66,28 +79,36 @@ export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', mark
   const live = rows.some((row) => row.status === 'running') ? 'Live' : rows.some((row) => row.status === 'failed') ? 'Failed' : 'Done';
   const costText = (value?: number) => (value === undefined ? '' : typeof formatCost === 'function' ? String(formatCost(value as never) ?? value) : `$${value.toFixed(2)}`);
   const current = rows[Math.min(focus, Math.max(0, rows.length - 1))];
+  const reduced = usePrefersReducedMotion();
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'grow'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         <span aria-live="polite" className="text-xs text-slate-500">{live}</span>
       </div>
       <div
+        ref={treeRef}
         role="tree"
         aria-label={title}
         tabIndex={0}
-        className="mt-3 space-y-2 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        className="relative mt-3 space-y-2 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') { event.preventDefault(); setFocus((value) => Math.min(rows.length - 1, value + 1)); }
           if (event.key === 'ArrowUp') { event.preventDefault(); setFocus((value) => Math.max(0, value - 1)); }
           if (event.key === 'Home') { event.preventDefault(); setFocus(0); }
           if (event.key === 'End') { event.preventDefault(); setFocus(rows.length - 1); }
           if ((event.key === 'Enter' || event.key === ' ') && current) { event.preventDefault(); setOpen(open === current.id ? null : current.id); }
-          if (event.key === 'Escape') setOpen(null);
+          if (event.key === 'Escape') {
+            setOpen(null);
+            treeRef.current?.focus();
+          }
           if (event.key === 'ArrowRight' && current?.children?.length) setFolded((value) => value.filter((id) => id !== current.id));
           if (event.key === 'ArrowLeft' && current?.children?.length) setFolded((value) => (value.includes(current.id) ? value : [...value, current.id]));
         }}
       >
+        {rows.some((row) => row.status === 'running') ? (
+          <span aria-hidden data-now="line" className="pointer-events-none absolute bottom-0 top-0 w-px bg-rose-400" style={{ left: `${Math.min(100, ((clock - startedAt) / span) * 100)}%` }} />
+        ) : null}
         {rows.map((item, index) => {
           const left = (item.start / span) * 100;
           const width = ((((item.end !== undefined ? startedAt + item.end : clock) - (startedAt + item.start)) / span) * 100);
@@ -96,16 +117,18 @@ export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', mark
             <div
               key={item.id}
               role="treeitem"
+              tabIndex={index === focus ? 0 : -1}
               aria-level={item.depth + 1}
               aria-expanded={item.children?.length ? !folded.includes(item.id) : undefined}
               aria-label={`${item.name}, ${item.kind}, ${item.status}, ${Math.max(0, Math.round(duration))} ms${item.cost !== undefined ? `, ${costText(item.cost)}` : ''}`}
               className={cn('grid grid-cols-[140px_1fr] items-center gap-2 text-xs max-[560px]:grid-cols-1', index === focus && 'rounded bg-slate-50')}
               style={{ paddingLeft: item.depth * 8 }}
+              onFocus={() => setFocus(index)}
             >
               <span className="truncate">{item.name}{item.detail ? <span className="ml-1 text-slate-400 max-[360px]:hidden">{item.detail}</span> : null}</span>
               <span className="relative h-2 rounded-full bg-slate-100" aria-hidden>
                 <span
-                  className={cn('absolute top-0 h-2 rounded-full', item.status === 'failed' || item.status === 'error' ? 'bg-rose-400' : item.status === 'running' ? 'bg-sky-400' : item.kind === 'llm' ? 'bg-violet-400' : item.kind === 'tool' ? 'bg-teal-400' : 'bg-slate-400')}
+                  className={cn('absolute top-0 h-2 rounded-full', item.status === 'failed' || item.status === 'error' ? 'bg-rose-400' : item.status === 'running' ? cn('bg-sky-400', !reduced && 'animate-pulse') : item.kind === 'llm' ? 'bg-violet-400' : item.kind === 'tool' ? 'bg-teal-400' : 'bg-slate-400', !reduced && 'transition-[width] duration-300')}
                   style={{ left: `${Math.max(0, left)}%`, width: `${Math.max(4, width)}%` }}
                 />
               </span>
@@ -117,7 +140,7 @@ export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', mark
       {open && current ? (
         <div role="dialog" aria-label={current.name} className="mt-3 rounded-lg border p-3 text-sm">
           <p>{current.name} · {current.status}</p>
-          <button type="button" className="mt-2 text-xs" onClick={() => setOpen(null)}>Close</button>
+          <button type="button" className="mt-2 text-xs" onClick={() => { setOpen(null); treeRef.current?.focus(); }}>Close</button>
         </div>
       ) : null}
       {children}

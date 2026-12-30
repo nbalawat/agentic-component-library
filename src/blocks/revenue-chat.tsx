@@ -6,6 +6,7 @@ import { Skeleton } from '../components/library/skeleton';
 import { StatCard } from '../components/library/stat-card';
 import { TrendChart } from '../components/library/trend-chart';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 
 export type RevenueFocus = { chart: string; from: number; to: number; label: string; detail: string };
 
@@ -41,6 +42,8 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
   const [pick, setPick] = useState<{ caption: string; from: number; to: number; labels: string[]; current: number[] } | null>(null);
   const [drag, setDrag] = useState<{ caption: string; from: number; labels: string[]; current: number[] } | null>(null);
   const [highlight, setHighlight] = useState(0);
+  const [copied, setCopied] = useState('');
+  const reduced = usePrefersReducedMotion();
 
   const ask = async (question: string, focus?: RevenueFocus) => {
     if (!question.trim()) return;
@@ -60,7 +63,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
 
   return (
     <section aria-label="Revenue chat" className={cn('mx-auto flex h-[720px] max-w-[760px] flex-col', className)}>
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 pb-6">
+      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 pb-16">
         {loading ? <Skeleton /> : null}
         {empty && !turns.length ? (
           <EmptyState
@@ -76,7 +79,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
           />
         ) : null}
         {turns.map((turn, index) => (
-          <article key={index} className="rounded-xl border bg-white p-3" aria-busy={busy && index === turns.length - 1}>
+          <article key={index} className={cn('rounded-xl border bg-white p-3 dark:border-slate-700 dark:bg-slate-900', !reduced && 'transition-opacity')} aria-busy={busy && index === turns.length - 1}>
             {turn.role === 'user' ? (
               <>
                 {turn.quote ? <p className="text-xs text-slate-500">{turn.quote}</p> : null}
@@ -85,6 +88,16 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
             ) : (
               <>
                 <p>{turn.text}</p>
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-slate-500"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(turn.text);
+                    setCopied(`Copied: ${turn.text.slice(0, 40)}`);
+                  }}
+                >
+                  {copied.startsWith('Copied:') && copied.includes(turn.text.slice(0, 40)) ? 'Copied' : 'Copy'}
+                </button>
                 {turn.kpis?.length ? (
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {turn.kpis.map((kpi) => <StatCard key={kpi.label} label={kpi.label} value={kpi.value} footer={kpi.change} />)}
@@ -103,8 +116,12 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
                   </div>
                 ) : turn.chart ? (
                   <div className="relative mt-2">
+                    {turn.chart.kind === 'forecast' ? <p className="mb-1 text-xs text-slate-500">Forecast</p> : null}
                     <div
-                      className="touch-pan-y"
+                      tabIndex={0}
+                      role="group"
+                      aria-label={turn.caption ?? 'Trend'}
+                      className="touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                       onKeyDown={(event) => {
                         const labels = turn.chart?.labels ?? [];
                         const current = turn.chart?.current ?? [];
@@ -214,7 +231,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
             <button type="submit" className="mt-2 rounded-md bg-slate-900 px-3 py-1 text-sm text-white">Ask</button>
           </form>
         ) : null}
-        <p className="sr-only" aria-live="polite">{busy ? 'Working on an answer' : ''}</p>
+        <p className="sr-only" aria-live="polite">{busy ? 'Working on an answer' : copied}</p>
       </div>
       <div className="shrink-0 border-t bg-white p-2 dark:border-slate-700 dark:bg-slate-950">
         <ChatComposer onSend={(text) => { void ask(text); }} />

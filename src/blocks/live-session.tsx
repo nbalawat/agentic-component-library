@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AgentSteering } from '../components/agents/agent-steering';
 import { ChatComposer } from '../components/library/chat-composer';
 import { CollaborationStream } from '../components/library/collaboration-stream';
@@ -41,6 +41,7 @@ export function LiveSession({
   status = 'running',
   context,
   live,
+  logos,
   startedAt,
   focusAgent,
   onFocusAgentChange,
@@ -60,9 +61,20 @@ export function LiveSession({
   const visibleSteps = focus ? steps.filter((step) => step.agent === focus) : steps;
   const tabs = [{ id: '', name: 'Everyone' }, ...agents];
   const tabIndex = Math.max(0, tabs.findIndex((tab) => (tab.id || null) === focus));
+  const root = useRef<HTMLElement>(null);
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const measure = () => setWide(node.getBoundingClientRect().width >= 860);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, []);
 
   return (
-    <section aria-label={task} className={cn('grid gap-4 dark:text-slate-100 lg:grid-cols-[1fr_280px]', className)} onKeyDown={(event) => {
+    <section ref={root} aria-label={task} className={cn('grid gap-4 dark:text-slate-100', wide && 'grid-cols-[1fr_280px]', className)} onKeyDown={(event) => {
       if (event.key === 'Escape') setFocus(null);
     }}>
       <div className="space-y-3">
@@ -101,7 +113,7 @@ export function LiveSession({
           })}
         </div>
         <div id="session-panel" role="tabpanel" aria-labelledby={`session-tab-${focus || 'everyone'}`} className="space-y-3">
-          <CollaborationStream agents={agents} messages={messages} focusAgent={focus} live={live} maxHeight={maxHeight} />
+          <CollaborationStream agents={agents} messages={messages} focusAgent={focus} live={live} maxHeight={maxHeight} logos={logos} />
           <ChatComposer
             mentions={agents}
             onSend={(text) => {

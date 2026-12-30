@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type WorkflowRunTimelineProps = {
@@ -23,7 +24,8 @@ function statusWord(status: string) {
   return status;
 }
 
-export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShift, onOpen, className, children }: WorkflowRunTimelineProps) {
+export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, labels, onShift, onOpen, className, children }: WorkflowRunTimelineProps) {
+  const words = labels && typeof labels === 'object' ? (labels as Record<string, string>) : {};
   const list = asRecords(runs).map((run, index) => ({
     id: text(run.id, String(index)),
     title: text(run.label, text(run.title, text(run.name, `Run ${index + 1}`))),
@@ -45,10 +47,11 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShi
   const nowLeft = now ? ((now - start) / span) * 100 : null;
   const [focus, setFocus] = useState<string | null>(null);
   const focused = list.find((run) => run.id === focus);
+  const reduced = usePrefersReducedMotion();
   return (
-    <section aria-label={title} className={cn('min-w-0 overflow-x-auto rounded-xl border bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'grow'} className={cn('min-w-0 overflow-x-auto rounded-xl border bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         <div className="flex items-center gap-2">
           {typeof onShift === 'function' ? (
             <>
@@ -60,8 +63,8 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShi
         </div>
       </div>
       {list.length ? (
-        <ul className="relative mt-3 max-h-48 min-w-[620px] space-y-2 overflow-auto">
-          {nowLeft !== null ? <span className="pointer-events-none absolute bottom-0 top-0 w-px bg-rose-400" style={{ left: `calc(120px + ${Math.min(100, Math.max(0, nowLeft))}% * 0.62)` }} aria-hidden /> : null}
+        <ul className="relative mt-3 min-w-[620px] space-y-2 overflow-auto" style={{ maxHeight: 'var(--ui-wrtc-max-height, 560px)' }}>
+          {nowLeft !== null ? <span className="pointer-events-none absolute bottom-0 top-0 w-px bg-rose-400" style={{ left: `calc(120px + ${Math.min(100, Math.max(0, nowLeft))}% * 0.62)` }} aria-hidden data-now="line" /> : null}
           {list.map((run) => {
             const left = ((run.start - start) / span) * 100;
             const width = Math.max(6, ((run.end - run.start) / span) * 100);
@@ -80,14 +83,15 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShi
                 >
                   <span className="truncate">{run.title}</span>
                   <span className="relative h-3 rounded-full bg-white">
-                    <span className={cn('absolute top-0 h-3 rounded-full', run.status === 'failed' ? 'bg-rose-400' : run.status === 'running' ? 'bg-pink-400' : 'bg-emerald-400')} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100 - Math.max(0, left), width)}%` }} />
+                    <span className={cn('absolute top-0 h-3 rounded-full', run.status === 'failed' ? 'bg-rose-400' : run.status === 'running' ? cn('bg-pink-400', !reduced && 'animate-pulse') : 'bg-emerald-400', focus === run.id && 'ring-2 ring-sky-400')} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100 - Math.max(0, left), width)}%` }} data-sheen={run.status === 'running' && !reduced ? 'true' : undefined} />
+                    {run.status === 'running' && !reduced ? <span className="absolute top-0 h-3 w-3 -translate-x-1/2 rounded-full bg-pink-500 ring-2 ring-pink-200 animate-ping" style={{ left: `${Math.min(100, Math.max(0, left + width))}%` }} aria-hidden data-ping="running" /> : null}
                     {run.phases.map((phase) => {
                       const phaseLeft = ((phase.start - start) / span) * 100;
                       const phaseWidth = Math.max(phase.end === phase.start ? 0 : 2, ((phase.end - phase.start) / span) * 100);
                       return phase.end === phase.start ? (
                         <span key={phase.id} title={phase.label} className="absolute top-0.5 h-2 w-2 -translate-x-1/2 rounded-full bg-slate-800" style={{ left: `${Math.min(100, Math.max(0, phaseLeft))}%` }} />
                       ) : (
-                        <span key={phase.id} title={phase.label} className={cn('absolute top-1 h-1 rounded-full', phase.kind === 'approval' ? 'border border-dashed border-amber-500 bg-amber-200' : 'bg-amber-400')} style={{ left: `${Math.max(0, phaseLeft)}%`, width: `${phaseWidth}%` }} />
+                        <span key={phase.id} title={phase.label} className={cn('absolute top-1 h-1 rounded-full', phase.kind === 'approval' ? cn('border border-dashed border-amber-500 bg-amber-200', !reduced && 'animate-pulse') : 'bg-amber-400')} style={{ left: `${Math.max(0, phaseLeft)}%`, width: `${phaseWidth}%` }} data-wait={phase.kind === 'approval' ? 'true' : undefined} />
                       );
                     })}
                   </span>
@@ -104,9 +108,9 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, onShi
         </ul>
       ) : <p className="mt-3 text-sm text-slate-500">No runs in this range</p>}
       <ul className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-        <li className="flex items-center gap-1"><span className="h-2 w-4 rounded-full bg-pink-400" /> Page</li>
-        <li className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-800" /> Click</li>
-        <li className="flex items-center gap-1"><span className="h-1 w-4 rounded-full bg-amber-400" /> Entry</li>
+        <li className="flex items-center gap-1"><span className="h-2 w-4 rounded-full bg-pink-400" /> {words.page ?? 'Page'}</li>
+        <li className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-slate-800" /> {words.click ?? 'Click'}</li>
+        <li className="flex items-center gap-1"><span className="h-1 w-4 rounded-full bg-amber-400" /> {words.entry ?? 'Entry'}</li>
       </ul>
       {focused ? <p className="sr-only">{focused.title} selected</p> : null}
       {children}

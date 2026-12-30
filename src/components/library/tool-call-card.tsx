@@ -64,8 +64,8 @@ export function ToolCallCard({
         {elapsed !== undefined ? <span className="ml-auto text-xs text-slate-500">{formatDuration(elapsed)}</span> : null}
       </button>
       <p className="sr-only" aria-live="polite">{name} {statusText}</p>
-      {expanded ? (
-        <div id={bodyId} className="space-y-2 border-t p-3 text-xs">
+      <div id={bodyId} hidden={!expanded} {...(!expanded ? { inert: '' } : {})} className={cn('grid transition-[grid-template-rows] duration-200', expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="space-y-2 overflow-hidden border-t p-3 text-xs">
           {args !== undefined ? (
             <div>
               <div className="mb-1 flex items-center justify-between">
@@ -88,7 +88,7 @@ export function ToolCallCard({
           {error ? <p className="text-red-600">{error}</p> : null}
           {status === 'error' && onRetry ? <Button size="sm" onClick={onRetry}>Retry</Button> : null}
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }

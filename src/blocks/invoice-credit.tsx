@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 
 export type InvoiceLine = { id: string; name: string; qty: number; rate: number; tax: number; group?: string };
 
@@ -47,6 +48,7 @@ export function InvoiceCredit({
   onIssue,
   className,
 }: InvoiceCreditProps) {
+  const reduced = usePrefersReducedMotion();
   const [sheet, setSheet] = useState<'invoice' | 'credit'>('invoice');
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [amounts, setAmounts] = useState<Record<string, number>>({});
@@ -92,7 +94,7 @@ export function InvoiceCredit({
         </div>
         <p className="text-2xl font-semibold tabular-nums">{money(sheet === 'invoice' ? invoiceTotal : creditTotal, currency)}</p>
       </div>
-      <Card role="tabpanel" hidden={sheet !== 'invoice'} aria-hidden={sheet !== 'invoice'} className="p-5 shadow-sm">
+      <Card role="tabpanel" hidden={sheet !== 'invoice'} aria-hidden={sheet !== 'invoice'} className={cn('p-5 shadow-sm', !reduced && 'transition-transform duration-300', sheet === 'invoice' && !reduced && 'translate-x-0')}>
         <p className="text-xs uppercase tracking-wide text-slate-400">Invoice</p>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div><h3 className="text-xs uppercase text-slate-500">From</h3><p className="font-medium">{seller.name}</p>{seller.lines.map((line) => <p key={line} className="text-sm text-slate-500">{line}</p>)}</div>
@@ -105,7 +107,7 @@ export function InvoiceCredit({
           {period ? <div><dt className="text-xs uppercase text-slate-400">Billing period</dt><dd>{period}</dd></div> : null}
         </dl>
         <table className="mt-4 w-full text-sm">
-          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className="font-medium">Rate</th><th className="font-medium">Tax</th><th className="text-right font-medium">Price</th></tr></thead>
+          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className="font-medium max-[560px]:hidden">Rate</th><th className="font-medium max-[560px]:hidden">Tax</th><th className="text-right font-medium">Price</th></tr></thead>
           <tbody>
             {groupedLines.map((group) => (
               <Fragment key={group.group ?? group.lines[0]?.id}>
@@ -114,8 +116,8 @@ export function InvoiceCredit({
                   <tr key={line.id} className="border-t border-slate-100">
                     <td className="py-2">{line.name}</td>
                     <td className="text-center">{line.qty}</td>
-                    <td className="text-center">{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
-                    <td className="text-center">{Math.round((line.tax || 0) * 100)}%</td>
+                    <td className="text-center max-[560px]:hidden">{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
+                    <td className="text-center max-[560px]:hidden">{Math.round((line.tax || 0) * 100)}%</td>
                     <td className="text-right">{money(lineNet(line), currency)}</td>
                   </tr>
                 ))}
@@ -160,6 +162,10 @@ export function InvoiceCredit({
                     value={amounts[line.id] ?? max}
                     onChange={(event) => setAmounts((current) => ({ ...current, [line.id]: Math.min(max, Math.max(0, Number(event.target.value))) }))}
                     onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        setPicked((current) => ({ ...current, [line.id]: true }));
+                      }
                       if (event.key === 'Escape') {
                         event.preventDefault();
                         setAmounts((current) => {

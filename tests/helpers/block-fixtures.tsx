@@ -96,7 +96,7 @@ export function setReducedMotion(on: boolean) {
 
 function TaskBoardHarness() {
   const [tasks, setTasks] = useState<Task[]>([
-    { key: 'PR-12', title: 'Fix checkout coupon', status: 'todo', labels: ['bug'], assignee: 'lee' },
+    { key: 'PR-12', title: 'Fix checkout coupon', status: 'todo', labels: ['bug'], assignee: 'lee', starred: true },
     { key: 'PR-18', title: 'Write pricing copy', status: 'doing', labels: ['copy'], assignee: 'maya' },
   ]);
   return (

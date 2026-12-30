@@ -52,9 +52,9 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
-      <div className="relative mt-3 h-10 rounded-lg bg-slate-50">
+      <div className="relative mt-3 h-10 rounded-lg bg-slate-50 dark:bg-slate-800">
         <span className={cn('absolute top-2 h-6 rounded-md bg-sky-200', !reduced && 'transition-[left,width] duration-300')} style={{ left: `${((from - fromBound) / span) * 100}%`, width: `${((currentEnd - from) / span) * 100}%` }} />
-        <span className="absolute top-0 h-10 w-px bg-slate-900" style={{ left: `${((nowMin - fromBound) / span) * 100}%` }} aria-hidden />
+        <span className="absolute top-0 h-10 w-px bg-slate-900 dark:bg-slate-100" style={{ left: `${((nowMin - fromBound) / span) * 100}%` }} aria-hidden />
         <button
           type="button"
           role="slider"
@@ -72,7 +72,16 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
             move(from + delta, currentEnd + delta);
           }}
         >
-          {who ? <span className="px-2 text-[10px]">{who}</span> : null}
+          {who ? (
+            <span className="inline-flex items-center gap-1 px-2 text-[10px]">
+              {nowMin >= from && nowMin <= currentEnd ? (
+                <span className={cn('grid h-2.5 w-2.5 grid-cols-3 gap-px', !reduced && 'pixel-twinkle')} aria-hidden data-mark={reduced ? 'still' : 'twinkle'}>
+                  {Array.from({ length: 9 }, (_, index) => <span key={index} className="rounded-[1px] bg-sky-800" />)}
+                </span>
+              ) : null}
+              {who}
+            </span>
+          ) : null}
         </button>
         <button type="button" role="slider" aria-label={`Start ${clock(from)}`} aria-valuenow={from} className="absolute top-1 h-8 w-2 rounded bg-sky-600" style={{ left: `${((from - fromBound) / span) * 100}%` }} onKeyDown={(event) => {
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

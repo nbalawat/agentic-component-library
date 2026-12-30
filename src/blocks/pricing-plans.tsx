@@ -4,6 +4,7 @@ import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { EmptyState } from '../components/library/empty-state';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 
 export type Plan = {
   id: string;
@@ -36,6 +37,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<string | null>(null);
   const saving = Math.max(0, ...plans.map((plan) => (plan.monthly && plan.yearly && plan.monthly > plan.yearly ? Math.round((1 - plan.yearly / plan.monthly) * 100) : 0)));
+  const reduced = usePrefersReducedMotion();
 
   return (
     <section aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
@@ -62,7 +64,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
               role="radio"
               aria-checked={billing === id}
               tabIndex={billing === id ? 0 : -1}
-              className={cn('rounded-md px-3 py-1 text-sm', billing === id && 'bg-white shadow-sm')}
+              className={cn('rounded-md px-3 py-1 text-sm', billing === id && 'bg-white shadow-sm', !reduced && 'transition-colors')}
               onClick={() => setBilling(id)}
             >
               {id === 'monthly' ? 'Monthly' : 'Yearly'}
@@ -94,7 +96,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
                     <Button variant="ghost" size="sm" className="mt-2" aria-expanded={detailsOpen} aria-label={`${detailsOpen ? 'Hide' : 'Show'} details for ${plan.name}`} onClick={() => setOpen((current) => ({ ...current, [plan.id]: !detailsOpen }))}>
                       {detailsOpen ? 'Hide details' : 'Show details'}
                     </Button>
-                    <ul hidden={!detailsOpen} className={cn('mt-2 space-y-1 text-sm text-slate-500', !detailsOpen && 'hidden')}>
+                    <ul hidden={!detailsOpen} {...(!detailsOpen ? { inert: '' } : {})} className={cn('mt-2 space-y-1 text-sm text-slate-500', !detailsOpen && 'hidden')}>
                       {plan.details.map((detail) => <li key={detail}>{detail}</li>)}
                     </ul>
                   </>

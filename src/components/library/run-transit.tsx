@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { text } from './chart-data';
 
 export type RunTransitProps = {
@@ -33,10 +34,12 @@ export function RunTransit({ from, to, progress = 0, eta, took, status = 'runnin
   const dest = place(to, 'Done');
   const who = agent && typeof agent === 'object' ? text((agent as { name?: string }).name, 'Agent') : 'Agent';
   const left = status === 'done' && took ? `Took ${Math.round(took / 1000)}s` : eta ? `ETA ${Math.round(eta / 1000)}s` : status;
+  const reduced = usePrefersReducedMotion();
+  const working = status === 'running';
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'glide'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
+        <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 text-sm">
@@ -45,15 +48,21 @@ export function RunTransit({ from, to, progress = 0, eta, took, status = 'runnin
         <span className="min-w-0 truncate text-right" title={dest.name}>{dest.name}{dest.detail ? <span className="block text-xs text-slate-500">{dest.detail}</span> : null}</span>
       </div>
       <div
-        className="relative mt-3 h-2 rounded-full bg-slate-100"
+        className="relative mt-3 h-2 rounded-full bg-slate-100 dark:bg-slate-700"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(ratio * 100)}
         aria-label={`${who} carrying ${title} from ${origin.name} to ${dest.name}, ${Math.round(ratio * 100)}%${eta ? `, ${Math.round(eta / 1000)}s left` : ''}`}
       >
-        <span className={cn('absolute inset-y-0 left-0 rounded-full', status === 'failed' ? 'bg-rose-500' : 'bg-sky-500')} style={{ width: `${ratio * 100}%` }} />
-        <span className="absolute -top-1.5 h-5 w-5 rounded-sm bg-sky-600" style={{ left: `calc(${ratio * 100}% - 10px)` }} aria-hidden />
+        <span className={cn('absolute inset-y-0 left-0 rounded-full', status === 'failed' ? 'bg-rose-500' : 'bg-sky-500', !reduced && 'transition-[width] duration-500')} style={{ width: `${ratio * 100}%` }} />
+        <span className={cn('absolute -top-1.5 grid h-5 w-5 place-items-center rounded-sm bg-sky-600', !reduced && 'transition-[left] duration-500')} style={{ left: `calc(${ratio * 100}% - 10px)` }} aria-hidden data-mark={working && !reduced ? 'twinkle' : 'still'}>
+          <span className={cn('grid h-3 w-3 grid-cols-3 gap-px', working && !reduced && 'pixel-twinkle')}>
+            {Array.from({ length: 9 }, (_, index) => (
+              <span key={index} className="rounded-[1px] bg-white" style={{ opacity: index % 2 === 0 ? 1 : 0.55 }} />
+            ))}
+          </span>
+        </span>
       </div>
       {children}
     </section>

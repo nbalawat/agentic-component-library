@@ -10,14 +10,21 @@ function toneFor(seed: string) {
   return tones[hash];
 }
 
+function graphemes(value: string) {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map((part) => part.segment);
+  }
+  return [...value];
+}
+
 function initialsOf(name: string) {
   const words = name
     .split(/\s+/)
     .map((part) => part.replace(/^["'([{]+|[)"'\]}]+$/g, ''))
     .filter((part) => part && !SKIP.has(part.toUpperCase()));
   if (!words.length) return '';
-  const first = [...words[0]][0] ?? '';
-  const last = words.length > 1 ? [...words[words.length - 1]][0] ?? '' : '';
+  const first = graphemes(words[0])[0] ?? '';
+  const last = words.length > 1 ? graphemes(words[words.length - 1])[0] ?? '' : '';
   return `${first}${last}`.toUpperCase();
 }
 
@@ -79,7 +86,7 @@ export function Avatar({
         <span
           aria-hidden
           className={cn(
-            'absolute bottom-0 right-0 h-2 w-2 rounded-full border border-white',
+            'absolute bottom-0 right-0 h-2 w-2 rounded-full border border-white rtl:left-0 rtl:right-auto',
             status === 'online' ? 'bg-emerald-500' : status === 'away' || status === 'busy' ? 'bg-amber-500' : 'bg-slate-400',
           )}
         />
@@ -107,7 +114,7 @@ export function AvatarGroup({
   return (
     <span role="group" aria-label={label} className={cn('inline-flex items-center', className)}>
       {shown.map((child, index) => (
-        <span key={index} className={cn(index > 0 && '-ml-2')}>{child}</span>
+        <span key={index} className={cn(index > 0 && '-ml-2 rtl:ml-0 rtl:-mr-2')}>{child}</span>
       ))}
       {extra ? <span className="ml-1 text-xs text-slate-500">+{extra > 99 ? '99+' : extra}<span className="sr-only"> more</span></span> : null}
     </span>

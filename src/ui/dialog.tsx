@@ -16,6 +16,7 @@ type DialogProps = {
   closeButton?: boolean;
   closeLabel?: string;
   size?: 'sm' | 'md' | 'lg';
+  initialFocus?: string;
 };
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -34,6 +35,7 @@ export function Dialog({
   closeButton = true,
   closeLabel = 'Close',
   size = 'md',
+  initialFocus,
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
@@ -48,7 +50,8 @@ export function Dialog({
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     const body = panel?.querySelector<HTMLElement>('[data-dialog-body]');
-    const focusable = body?.querySelector<HTMLElement>(FOCUSABLE) ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+    const preferred = initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null;
+    const focusable = preferred ?? body?.querySelector<HTMLElement>(FOCUSABLE) ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
     focusable?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

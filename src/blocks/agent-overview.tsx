@@ -4,6 +4,7 @@ import { type RunTransitProps, RunTransit } from '../components/library/run-tran
 import { type RunWindowProps, RunWindow } from '../components/library/run-window';
 import { type TokenBudgetProps, TokenBudget } from '../components/library/token-budget';
 import { type ToolActivityProps, ToolActivity } from '../components/library/tool-activity';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/cn';
 
 export type AgentOverviewProps = {
@@ -19,11 +20,22 @@ export type AgentOverviewProps = {
 };
 
 export function AgentOverview({ title, subtitle, activity, timeSplit, budget, latency, transit, window, className }: AgentOverviewProps) {
+  const root = useRef<HTMLElement>(null);
+  const [wide, setWide] = useState(true);
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const measure = () => setWide(node.getBoundingClientRect().width >= 720);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, []);
   return (
-    <section aria-label={title ?? 'Agent overview'} className={cn('space-y-3 dark:text-slate-100', className)}>
+    <section ref={root} aria-label={title ?? 'Agent overview'} className={cn('space-y-3 dark:text-slate-100', className)}>
       {title ? <h2 className="text-lg font-semibold">{title}</h2> : null}
       {subtitle ? <p className="text-sm text-slate-500">{subtitle}</p> : null}
-      <div className="grid gap-3 @container md:grid-cols-2">
+      <div className={cn('grid items-stretch gap-3', wide ? 'grid-cols-2' : 'grid-cols-1')}>
         {activity ? <ToolActivity {...activity} /> : null}
         {timeSplit ? <AgentTimeSplit {...timeSplit} /> : null}
         {budget ? <TokenBudget {...budget} /> : null}

@@ -53,6 +53,7 @@ export function ToolCallCard({
       /* clipboard can be missing in tests */
     }
     setCopied(kind);
+    window.setTimeout(() => setCopied((current) => (current === kind ? null : current)), 1400);
   };
   const statusText = status === 'error' ? `failed${error ? `: ${error}` : ''}` : status === 'success' ? 'finished' : 'running';
   return (
@@ -70,7 +71,7 @@ export function ToolCallCard({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <span>Arguments</span>
-                <button type="button" className="rounded border px-1.5 py-0.5" onClick={() => copy('args', args)}>{copied === 'args' ? 'Copied' : 'Copy arguments'}</button>
+                <button type="button" className={cn('rounded border px-1.5 py-0.5', copied === 'args' && 'bg-sky-600 text-white')} data-copy={copied === 'args' ? 'check' : 'idle'} onClick={() => copy('args', args)}>{copied === 'args' ? 'Copied' : 'Copy arguments'}</button>
               </div>
               <pre className="overflow-auto rounded bg-slate-50 p-2">{typeof args === 'string' ? args : JSON.stringify(args, null, 2)}</pre>
             </div>
@@ -80,7 +81,7 @@ export function ToolCallCard({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <span>Result</span>
-                <button type="button" className="rounded border px-1.5 py-0.5" onClick={() => copy('result', result)}>{copied === 'result' ? 'Copied' : 'Copy result'}</button>
+                <button type="button" className={cn('rounded border px-1.5 py-0.5', copied === 'result' && 'bg-sky-600 text-white')} data-copy={copied === 'result' ? 'check' : 'idle'} onClick={() => copy('result', result)}>{copied === 'result' ? 'Copied' : 'Copy result'}</button>
               </div>
               <pre className="overflow-auto rounded bg-slate-50 p-2">{typeof result === 'string' ? result : JSON.stringify(result, null, 2)}</pre>
             </div>
@@ -88,6 +89,35 @@ export function ToolCallCard({
           {error ? <p className="text-red-600">{error}</p> : null}
           {status === 'error' && onRetry ? <Button size="sm" onClick={onRetry}>Retry</Button> : null}
         </div>
+      </div>
+    </section>
+  );
+}
+
+export function ToolCallGroup({
+  calls,
+  title = 'Tools',
+  defaultOpen = false,
+}: {
+  calls: { name: string; status?: 'running' | 'success' | 'error'; summary?: string; args?: unknown; result?: unknown; error?: string; duration?: number }[];
+  title?: string;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const running = calls.some((call) => call.status === 'running');
+  return (
+    <section aria-label={title} className="rounded-xl border p-2">
+      <button type="button" className="flex w-full items-center gap-2 text-left text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <span className="flex -space-x-1">
+          {calls.slice(0, 4).map((call) => (
+            <span key={call.name} className="grid h-6 w-6 place-items-center rounded-md border bg-white text-[10px] shadow-sm" data-tile="tool">{call.name.slice(0, 1)}</span>
+          ))}
+        </span>
+        <span className={cn(running && 'shimmer-slide')}>{running ? 'Using tools…' : `Used ${calls.length} tools`}</span>
+      </button>
+      <p className="sr-only" aria-live="polite">{running ? 'Using tools…' : `Used ${calls.length} tools`}</p>
+      <div hidden={!open} {...(!open ? { inert: '' } : {})} className="mt-2 space-y-2">
+        {calls.map((call) => <ToolCallCard key={call.name} {...call} />)}
       </div>
     </section>
   );

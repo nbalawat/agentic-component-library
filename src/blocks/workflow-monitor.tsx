@@ -41,6 +41,7 @@ export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now
           title="Agent browser"
           url={opened ? `${String(agent.url ?? 'https://vendors.example')}#${opened.id}` : agent.url}
           current={opened ? Math.min(1, Number(agent.current ?? 0)) : agent.current}
+          control={agent.control}
           onTakeOver={() => { agent.onTakeOver?.(); onTakeOver?.(); }}
           onHandBack={() => { agent.onHandBack?.(); onHandBack?.(); }}
         >
@@ -56,8 +57,10 @@ export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now
           ) : agent.children}
         </ComputerUse>
       </div>
-      <div className="bg-slate-50 p-3">
+      <div className="overflow-x-auto bg-slate-50 p-3">
+        <div className="min-w-[620px]">
         <WorkflowRunTimeline title="Log" runs={runs} from={from} to={to} now={now} labels={labels} onShift={onShift} onOpen={(id) => { setOpen(String(id)); onOpen?.(String(id)); }} />
+        </div>
         {opened ? <p className="mt-2 text-sm text-slate-500">{opened.title ?? opened.name} · {opened.status}{opened.phases?.length ? ` · ${opened.phases.length} actions` : ''}</p> : null}
       </div>
     </section>

@@ -139,9 +139,15 @@ export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', mark
               <span className="truncate">{item.name}{item.detail ? <span className="ml-1 text-slate-400 max-[360px]:hidden">{item.detail}</span> : null}</span>
               <span className="relative h-2 rounded-full bg-slate-100" aria-hidden>
                 <span
-                  className={cn('absolute top-0 h-2 rounded-full', item.status === 'failed' || item.status === 'error' ? 'bg-rose-400' : item.status === 'running' ? cn('bg-sky-400', !reduced && 'animate-pulse') : item.kind === 'llm' ? 'bg-violet-400' : item.kind === 'tool' ? 'bg-teal-400' : 'bg-slate-400', !reduced && 'transition-[width] duration-300')}
+                  className={cn('absolute top-0 h-2 overflow-hidden rounded-full', item.status === 'failed' || item.status === 'error' ? 'bg-rose-400' : item.status === 'running' ? cn('bg-sky-400', !reduced && 'animate-pulse') : item.kind === 'llm' ? 'bg-violet-400' : item.kind === 'tool' ? 'bg-teal-400' : 'bg-slate-400', !reduced && 'transition-[width] duration-300')}
                   style={{ left: `${Math.max(0, left)}%`, width: `${Math.max(4, width)}%` }}
-                />
+                  data-sheen={item.status === 'running' && !reduced ? 'true' : undefined}
+                >
+                  {item.status === 'running' && !reduced ? <span className="sheen-sweep absolute inset-y-0 w-6 bg-white/50" /> : null}
+                  {folded.includes(item.id) ? (item.children ?? []).map((child, childIndex) => (
+                    <span key={child.id} data-child-mark={child.id} className="absolute top-0 h-2 w-1 rounded-full bg-slate-700" style={{ left: `${Math.min(96, 8 + childIndex * 10)}%` }} />
+                  )) : null}
+                </span>
               </span>
               {slowest?.id === item.id ? <span className="text-[10px] text-amber-700">Slowest</span> : null}
             </div>

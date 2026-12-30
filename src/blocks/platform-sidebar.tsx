@@ -94,7 +94,13 @@ export function PlatformSidebar({
         <FoldButton folded={folded} name={workspace.name} onToggle={() => setFolded(!folded)} />
       </div>
       {views.length === 2 && !folded ? (
-        <div role="tablist" aria-label="Views" className="m-2 grid grid-cols-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800 rtl:grid-flow-col-dense">
+        <div role="tablist" aria-label="Views" className="relative m-2 grid grid-cols-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800 rtl:grid-flow-col-dense">
+          <span
+            aria-hidden
+            data-chip={reduced ? 'still' : 'slide'}
+            className={cn('absolute inset-y-1 w-[calc(50%-4px)] rounded-md bg-white shadow-sm dark:bg-slate-700', !reduced && 'transition-transform duration-300')}
+            style={{ transform: mode === views[1]?.id ? 'translateX(100%)' : 'translateX(0)' }}
+          />
           {views.map((view) => (
             <button
               key={view.id}
@@ -102,7 +108,7 @@ export function PlatformSidebar({
               role="tab"
               aria-selected={mode === view.id}
               tabIndex={mode === view.id ? 0 : -1}
-              className={cn('flex items-center justify-center gap-1 rounded-md px-2 py-1 text-sm dark:text-slate-100', mode === view.id && 'bg-white shadow-sm dark:bg-slate-700', !reduced && 'transition-colors')}
+              className={cn('relative z-10 flex items-center justify-center gap-1 rounded-md px-2 py-1 text-sm dark:text-slate-100', !reduced && 'transition-colors')}
               onClick={() => onModeChange?.(view.id)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {

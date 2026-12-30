@@ -149,7 +149,11 @@ export function TrendChart({
                   fill="none"
                   stroke={colors[seriesIndex % colors.length]}
                   strokeWidth="2.5"
-                  strokeDasharray={item.previous ? '4 4' : undefined}
+                  pathLength={1}
+                  strokeDasharray={item.previous ? '4 4' : reduced ? undefined : 1}
+                  strokeDashoffset={item.previous || reduced ? undefined : 0}
+                  className={!item.previous && !reduced ? 'line-draw' : undefined}
+                  data-draw={reduced || item.previous ? 'settled' : 'in'}
                   opacity={item.previous ? 0.55 : 1}
                 />
               </g>

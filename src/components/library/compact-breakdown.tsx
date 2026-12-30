@@ -66,8 +66,8 @@ export function CompactBreakdown({ items, title = 'Breakdown', periods, period, 
       {delta !== undefined ? <p className={cn('text-xs', delta >= 0 ? 'text-emerald-700' : 'text-rose-700')}>{delta >= 0 ? 'Up' : 'Down'} {Math.abs(delta)}%</p> : null}
       {rows.length ? (
         <ul className="mt-3 space-y-2">
-          {rows.map((row) => (
-            <li key={row.name}>
+          {rows.map((row, rowIndex) => (
+            <li key={row.name} className={cn(!reduced && 'rank-slide')} style={!reduced ? { animationDelay: `${rowIndex * 40}ms` } : undefined} data-rank={reduced ? 'still' : 'in'}>
               <button type="button" className={cn('flex w-full justify-between text-sm', hot && hot !== row.name && 'opacity-40')} onFocus={() => setHot(row.name)} onBlur={() => setHot(null)} onMouseEnter={() => setHot(row.name)} onMouseLeave={() => setHot(null)}>
                 <span>{row.name}</span>
                 <span className="text-slate-500">{shown(row.value)}{typeof format === 'function' ? '' : ` · ${total ? Math.round((row.value / total) * 100) : 0}%`}</span>

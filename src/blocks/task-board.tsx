@@ -5,6 +5,7 @@ import { Card } from '../components/library/card';
 import { Dialog } from '../components/library/dialog';
 import { EmptyState } from '../components/library/empty-state';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 
 export type Task = {
   key: string;
@@ -37,6 +38,8 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
   const [compact, setCompact] = useState(false);
   const [starred, setStarred] = useState(false);
   const [shown, setShown] = useState<Record<string, number>>({});
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const reduced = usePrefersReducedMotion();
   const filterList = useRef<HTMLUListElement>(null);
   const board = useRef<HTMLElement>(null);
   const restoreFocus = useRef<string | null>(null);
@@ -128,19 +131,22 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
           return (
             <div
               key={status.id}
-              className="w-64 shrink-0 rounded-xl bg-slate-50 p-2"
-              onDragOver={(event) => event.preventDefault()}
+              className={cn('w-64 shrink-0 rounded-xl bg-slate-50 p-2', dropTarget === status.id && 'bg-slate-200')}
+              onDragOver={(event) => { event.preventDefault(); setDropTarget(status.id); }}
+              onDragLeave={() => setDropTarget((current) => (current === status.id ? null : current))}
               onDrop={(event) => {
                 const key = event.dataTransfer.getData('text/plain');
+                setDropTarget(null);
                 update(tasks.map((task) => (task.key === key ? { ...task, status: status.id } : task)));
               }}
             >
               <h3 className="mb-2 flex justify-between text-sm font-medium">{status.label}<span>{column.length}</span></h3>
               <div className="space-y-2">
-                {column.slice(0, shown[status.id] ?? 50).map((task) => (
+                {column.slice(0, shown[status.id] ?? 50).map((task, taskIndex) => (
                   <Card
                     key={task.key}
-                    className={cn('cursor-pointer p-2', compact && 'py-1')}
+                    className={cn('h-[5.5rem] cursor-pointer p-2', compact && 'h-auto py-1', !reduced && 'card-rise')}
+                    style={!reduced ? { animationDelay: `${taskIndex * 30}ms` } : undefined}
                     draggable
                     onDragStart={(event) => event.dataTransfer.setData('text/plain', task.key)}
                   >
@@ -162,7 +168,7 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
                       <div className="text-xs text-slate-500">{task.key}</div>
                       <div className="truncate text-sm">{task.starred ? 'Starred · ' : ''}{task.title}</div>
                       {!compact ? (
-                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <div className="mt-1 line-clamp-2 flex flex-wrap items-center gap-1">
                           {(task.labels ?? []).slice(0, 3).map((id) => <Badge key={id}>{labels.find((label) => label.id === id)?.label ?? id}</Badge>)}
                           {(task.labels ?? []).length > 3 ? <Badge>+{(task.labels ?? []).length - 3}</Badge> : null}
                           {task.dueIn !== undefined ? <Badge tone={task.dueIn < 0 ? 'danger' : 'warning'}>{task.dueIn < 0 ? `${Math.abs(task.dueIn)}d late` : task.dueIn === 0 ? 'Today' : `${task.dueIn}d`}</Badge> : null}

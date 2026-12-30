@@ -33,6 +33,19 @@ function priceLabel(value: number | undefined, currency: string) {
   return `${currency}${value}`;
 }
 
+function DigitRoll({ text, reduced }: { text: string; reduced: boolean }) {
+  return (
+    <span className="tabular-nums" data-roll={reduced ? 'still' : 'digits'}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {text.split('').map((char, index) => (
+          <span key={`${char}-${index}`} className={cn('inline-block', !reduced && /\d/.test(char) && 'card-rise')} style={!reduced ? { animationDelay: `${index * 30}ms` } : undefined}>{char}</span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defaultBilling = 'yearly', currency = '$', className }: PricingPlansProps) {
   const [billing, setBilling] = useState(defaultBilling);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -52,7 +65,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
         <div
           role="radiogroup"
           aria-label="Billing period"
-          className="inline-flex rounded-lg bg-slate-100 p-1"
+          className="relative inline-flex rounded-lg bg-slate-100 p-1"
           onKeyDown={(event) => {
             if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
               event.preventDefault();
@@ -60,6 +73,12 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
             }
           }}
         >
+          <span
+            aria-hidden
+            data-chip={reduced ? 'still' : 'slide'}
+            className={cn('absolute inset-y-1 w-[calc(50%-4px)] rounded-md bg-white shadow-sm', !reduced && 'transition-transform duration-300')}
+            style={{ transform: billing === 'yearly' ? 'translateX(100%)' : 'translateX(0)' }}
+          />
           {(['monthly', 'yearly'] as const).map((id) => (
             <button
               key={id}
@@ -67,7 +86,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
               role="radio"
               aria-checked={billing === id}
               tabIndex={billing === id ? 0 : -1}
-              className={cn('rounded-md px-3 py-1 text-sm', billing === id && 'bg-white shadow-sm', !reduced && 'transition-colors')}
+              className={cn('relative z-10 rounded-md px-3 py-1 text-sm', !reduced && 'transition-colors')}
               onClick={() => setBilling(id)}
             >
               {id === 'monthly' ? 'Monthly' : 'Yearly'}
@@ -88,7 +107,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
                   <h3 className="truncate font-medium">{plan.name}</h3>
                   {plan.badge ? <Badge>{plan.badge}</Badge> : null}
                 </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">{priceLabel(amount, currency)}<span className="text-sm font-normal text-slate-500">{amount !== undefined ? ' / mo' : ''}</span></p>
+                <p className="mt-2 text-2xl font-semibold tabular-nums"><DigitRoll text={priceLabel(amount, currency)} reduced={reduced} /><span className="text-sm font-normal text-slate-500">{amount !== undefined ? ' / mo' : ''}</span></p>
                 <ul className="mt-3 space-y-1 text-sm">
                   {plan.features.map((feature) => (
                     <li key={feature.label} className={feature.included ? '' : 'text-slate-400'}>{feature.included ? feature.label : `${feature.label} (not included)`}</li>

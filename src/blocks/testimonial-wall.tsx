@@ -26,9 +26,9 @@ export type TestimonialWallProps = {
   className?: string;
 };
 
-function QuoteCard({ item, hidden, onFocus, onBlur }: { item: Testimonial; hidden?: boolean; onFocus?: () => void; onBlur?: () => void }) {
+function QuoteCard({ item, hidden, dimmed, onFocus, onBlur, onHover }: { item: Testimonial; hidden?: boolean; dimmed?: boolean; onFocus?: () => void; onBlur?: () => void; onHover?: (hot: boolean) => void }) {
   return (
-    <Card className="p-4 transition hover:-translate-y-0.5 hover:shadow-md" aria-hidden={hidden || undefined} {...inertProps(Boolean(hidden))}>
+    <Card className={cn('p-4 transition hover:-translate-y-0.5 hover:shadow-md', dimmed && 'opacity-60')} aria-hidden={hidden || undefined} {...inertProps(Boolean(hidden))} onMouseEnter={() => onHover?.(true)} onMouseLeave={() => onHover?.(false)}>
       <figure tabIndex={hidden ? -1 : 0} onFocus={onFocus} onBlur={onBlur}>
         <blockquote className="text-sm">{item.quote}</blockquote>
         <figcaption className="mt-3 flex items-center gap-2">
@@ -61,7 +61,10 @@ function WallColumn({
   const target = useRef(reverse ? -speed : speed);
   const hover = useRef(false);
   const drag = useRef<{ y: number; start: number } | null>(null);
+  const hold = useRef<number | null>(null);
+  const flung = useRef(0);
   const [paused, setPaused] = useState(false);
+  const [hot, setHot] = useState<string | null>(null);
 
   useEffect(() => {
     const node = track.current;
@@ -78,8 +81,14 @@ function WallColumn({
       last = now;
       const height = node.scrollHeight / 2 || 1;
       if (visible && !drag.current) {
-        velocity.current += (target.current - velocity.current) * Math.min(1, dt * 6);
-        offset.current += velocity.current * dt;
+        if (Math.abs(flung.current) > 4) {
+          offset.current += flung.current * dt;
+          flung.current *= 0.92;
+        } else {
+          flung.current = 0;
+          velocity.current += (target.current - velocity.current) * Math.min(1, dt * 6);
+          offset.current += velocity.current * dt;
+        }
       }
       offset.current = ((offset.current % height) + height) % height;
       node.style.transform = `translateY(${-offset.current}px)`;
@@ -100,7 +109,7 @@ function WallColumn({
 
   return (
     <div
-      className="relative h-[420px] overflow-hidden"
+      className="relative h-[var(--ui-twc-height,420px)] overflow-hidden"
       style={{ maskImage: 'linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)' }}
       onMouseEnter={() => {
         if (pauseOnHover) setStop(true);
@@ -110,20 +119,37 @@ function WallColumn({
         drag.current = { y: event.clientY, start: offset.current };
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
         target.current = 0;
+        hold.current = window.setTimeout(() => setStop(true), 280);
       }}
       onPointerMove={(event) => {
         if (!drag.current) return;
         offset.current = drag.current.start - (event.clientY - drag.current.y);
       }}
-      onPointerUp={() => {
+      onPointerUp={(event) => {
+        if (hold.current) window.clearTimeout(hold.current);
+        hold.current = null;
         if (!drag.current) return;
+        flung.current = (drag.current.start - offset.current) === 0 ? 0 : (event.clientY ? (drag.current.y - event.clientY) * 4 : 0);
         drag.current = null;
         target.current = hover.current ? 0 : reverse ? -speed : speed;
       }}
     >
       <div ref={track} className={cn('space-y-3 will-change-transform', paused && 'opacity-100')} >
         {items.map((item) => (
-          <QuoteCard key={item.name + item.quote} item={item} onFocus={() => setStop(true)} onBlur={() => setStop(false)} />
+          <QuoteCard
+            key={item.name + item.quote}
+            item={item}
+            dimmed={Boolean(hot && hot !== item.name + item.quote)}
+            onFocus={() => {
+              setStop(true);
+              setHot(item.name + item.quote);
+            }}
+            onBlur={() => {
+              setStop(false);
+              setHot(null);
+            }}
+            onHover={(over) => setHot(over ? item.name + item.quote : null)}
+          />
         ))}
         {items.map((item) => <QuoteCard key={`${item.name}-copy`} item={item} hidden />)}
       </div>

@@ -112,7 +112,7 @@ export function CollaborationStream({
       <div
         role="toolbar"
         aria-label="Agents"
-        className="flex gap-1 overflow-x-auto border-b px-3 py-2"
+        className="flex gap-1 overflow-x-auto border-b px-3 py-2 [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)]"
         onKeyDown={(event) => {
           if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
           event.preventDefault();

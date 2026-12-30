@@ -4,6 +4,8 @@ import { CompactBreakdown } from '../components/library/compact-breakdown';
 import { StatCard } from '../components/library/stat-card';
 import { TrendChart } from '../components/library/trend-chart';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
+import { usePrefersReducedMotion } from '../lib/motion';
 
 export type MetricsDay = { date: Date; revenue: number; orders: number; refunded: number };
 
@@ -75,17 +77,20 @@ export function MetricsDashboard({
     if (!totals.previous || !totals.previous[key]) return undefined;
     return (totals.current[key] - totals.previous[key]) / totals.previous[key];
   };
+  const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const phone = width > 0 && width < 460;
 
   return (
-    <section aria-label={title} className={cn('@container space-y-3 rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section ref={ref} aria-label={title} className={cn('@container space-y-3 rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100', className)}>
+      <div className={cn('flex items-center justify-between gap-2', phone ? 'flex-col items-stretch' : 'flex-wrap')}>
         <div>
           <h2 className="text-lg font-semibold">{title}</h2>
           <p className="text-sm text-slate-500">{site}</p>
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className={cn('flex gap-1', phone && 'w-full')} data-period={phone ? 'fill' : 'auto'}>
           {(['7d', '30d', '90d'] as const).map((id) => (
-            <Button key={id} size="sm" variant={range === id ? 'primary' : 'secondary'} aria-pressed={range === id} onClick={() => setRange(id)}>
+            <Button key={id} size="sm" className={phone ? 'flex-1' : undefined} variant={range === id ? 'primary' : 'secondary'} aria-pressed={range === id} onClick={() => setRange(id)}>
               {id === '7d' ? 'Week' : id === '30d' ? 'Month' : 'Quarter'}
             </Button>
           ))}
@@ -119,7 +124,7 @@ export function MetricsDashboard({
             role="tab"
             aria-selected={metric === id}
             tabIndex={metric === id ? 0 : -1}
-            className="rounded-xl text-left"
+            className={cn('rounded-xl text-left', metric !== id && 'opacity-60')}
             onClick={() => setMetric(id)}
           >
             <StatCard label={label} value={value} change={changeOf(id)} changeLabel="vs previous" lowerIsBetter={lower} selected={metric === id} />
@@ -136,6 +141,7 @@ export function MetricsDashboard({
         labels={slice.map((day) => day.date.toISOString().slice(5, 10))}
         series={compare && previous.length ? [{ name: 'This period', values: seriesOf(slice) }, { name: 'Last period', values: seriesOf(previous) }] : [{ name: metric, values: seriesOf(slice) }]}
         variant={bars ? 'bars' : 'area'}
+        height={phone ? 168 : 160}
       />
       <div className="grid gap-3 @min-[640px]:grid-cols-2">
         <CompactBreakdown title="Top products" totalLabel="of revenue" format={(value: number) => `${Math.round(value * 100)}%`} items={products.map((item) => ({ name: item.name, value: item.share }))} />

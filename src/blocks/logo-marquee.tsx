@@ -1,6 +1,7 @@
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { inertProps } from './shared';
 
 export type MarqueeLogo = { name: string; svg?: ReactNode; src?: string; color?: string; href?: string; scale?: number };
@@ -146,6 +147,8 @@ export function LogoMarquee({
   className,
 }: LogoMarqueeProps) {
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const fittedGap = width > 0 && width < 480 ? Math.round(gap * 0.6) : gap;
   const pausers = useRef<Array<(paused: boolean) => void>>([]);
   if (!logos.length) return null;
   const rowSets = rows === 2 ? [logos.filter((_, index) => index % 2 === 0), logos.filter((_, index) => index % 2 === 1)] : [logos];
@@ -156,16 +159,22 @@ export function LogoMarquee({
 
   return (
     <section
+      ref={ref}
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
       className={cn('relative space-y-4 overflow-hidden py-4 dark:text-slate-100', className)}
       style={{ maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)' }}
       onMouseEnter={() => pauseStrip(true)}
       onMouseLeave={() => pauseStrip(false)}
+      onFocusCapture={(event) => {
+        pauseStrip(true);
+        const target = event.target as HTMLElement;
+        if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      }}
     >
       {rowSets.map((row, rowIndex) =>
         reduced ? (
-          <div key={rowIndex} className="flex flex-wrap items-center justify-center" style={{ gap }}>
+          <div key={rowIndex} className="flex flex-wrap items-center justify-center" style={{ gap: fittedGap }}>
             {row.map((logo) => <LogoItem key={logo.name} logo={logo} labels={labels} grayscale={grayscale} />)}
           </div>
         ) : (
@@ -174,7 +183,7 @@ export function LogoMarquee({
             row={row}
             speed={speed}
             reverse={(direction === 'left') !== (rowIndex === 0)}
-            gap={gap}
+            gap={fittedGap}
             pauseOnHover={pauseOnHover}
             grayscale={grayscale}
             labels={labels}

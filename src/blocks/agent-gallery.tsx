@@ -87,8 +87,8 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, index: inde
               style={{ background: `linear-gradient(160deg, ${item.colors[0]}, ${item.colors[1]})` }}
             >
               <Card className={cn('bg-white/95 p-4 text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100', !reduced && 'translate-y-0 transition-transform duration-300')} data-screen={reduced ? 'still' : 'slide'}>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex gap-1" role="tablist" aria-label={`${item.name} screen`}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1" role="tablist" aria-label={`${item.name} screen`}>
                     {TABS.map((id) => (
                       <button
                         key={id}
@@ -122,9 +122,9 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, index: inde
                   <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-xs font-medium dark:bg-slate-800 dark:text-slate-100">{item.initials ?? item.name.slice(0, 2)}</span>
                 </div>
                 {item.stats ? (
-                  <dl className="mt-3 grid grid-cols-4 gap-2 text-center text-xs">
+                  <dl className={cn('mt-3 grid gap-2 text-center text-xs', narrow ? 'grid-cols-2' : 'grid-cols-4')}>
                     <div className="rounded-md bg-slate-50 p-2 dark:bg-slate-800"><dt className="text-slate-500 dark:text-slate-300">Runs</dt><dd className="font-semibold dark:text-slate-100">{item.stats.runs ?? '—'}</dd></div>
-                    <div className="rounded-md bg-slate-50 p-2 dark:bg-slate-800"><dt className="text-slate-500 dark:text-slate-300">Success</dt><dd className="font-semibold dark:text-slate-100">{item.stats.success ?? '—'}</dd></div>
+                    <div className="rounded-md bg-slate-50 p-2 dark:bg-slate-800"><dt className="text-slate-500 dark:text-slate-300">Success</dt><dd className="truncate font-semibold dark:text-slate-100">{item.stats.success ?? '—'}</dd></div>
                     <div className="rounded-md bg-slate-50 p-2 dark:bg-slate-800"><dt className="text-slate-500 dark:text-slate-300">Time saved</dt><dd className="font-semibold dark:text-slate-100">{item.stats.saved ?? '—'}</dd></div>
                     <div className="rounded-md bg-slate-50 p-2 dark:bg-slate-800"><dt className="text-slate-500 dark:text-slate-300">Escalated</dt><dd className="font-semibold dark:text-slate-100">{item.stats.escalated ?? '—'}</dd></div>
                   </dl>
@@ -154,7 +154,7 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, index: inde
                       ))}
                     </ol>
                     <form
-                      className="mt-2 flex gap-2"
+                      className={cn('mt-2 flex gap-2', narrow && 'flex-col')}
                       onSubmit={(event) => {
                         event.preventDefault();
                         if (!draft.trim()) return;
@@ -164,7 +164,7 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, index: inde
                     >
                       <input
                         aria-label="Add context"
-                        placeholder={item.guardrail ? `Add context, e.g. “${item.guardrail}”` : 'Add context'}
+                        placeholder={narrow ? 'Add context' : item.guardrail ? `Add context, e.g. “${item.guardrail}”` : 'Add context'}
                         className="h-8 min-w-0 flex-1 rounded-md border px-2 text-xs"
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}

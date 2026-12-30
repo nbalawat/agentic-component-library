@@ -2,6 +2,7 @@ import { FormEvent, useMemo, useState } from 'react';
 import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { usePrefersReducedMotion } from '../lib/motion';
 
 export type ContextEntry = {
@@ -34,13 +35,13 @@ export type ClientContextProps = {
   className?: string;
 };
 
-function Spark({ values }: { values?: number[] }) {
+function Spark({ values, reduced }: { values?: number[]; reduced: boolean }) {
   if (!values?.length) return null;
   const max = Math.max(1, ...values);
   const points = values.map((value, index) => `${(index / Math.max(1, values.length - 1)) * 64},${28 - (value / max) * 24}`).join(' ');
   return (
     <svg viewBox="0 0 64 28" className="mt-2 h-7 w-16 text-sky-600" aria-hidden>
-      <polyline fill="none" stroke="currentColor" strokeWidth="2" points={points} />
+      <polyline fill="none" stroke="currentColor" strokeWidth="2" points={points} pathLength={1} className={reduced ? undefined : 'line-draw'} data-draw={reduced ? 'settled' : 'in'} />
     </svg>
   );
 }
@@ -62,6 +63,8 @@ function MentionText({ text }: { text: string }) {
 
 export function ClientContext({ clients, me, onAddContext, onCreateClient, className }: ClientContextProps) {
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const narrow = width > 0 && width < 680;
   const [clientId, setClientId] = useState(clients[0]?.id ?? '');
   const [tab, setTab] = useState<'context' | 'reports' | 'financials' | 'settings'>('context');
   const [digest, setDigest] = useState(true);
@@ -112,12 +115,13 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
 
   return (
     <Card
+      ref={ref}
       className={cn('p-4 dark:text-slate-100', className)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') closeMenus();
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn('flex items-center gap-2', narrow ? 'flex-col items-stretch' : 'flex-wrap')}>
         <div className="relative">
           <button
             type="button"
@@ -163,7 +167,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
         <div
           role="tablist"
           aria-label="Client views"
-          className="flex gap-1 rounded-lg bg-slate-100 p-1"
+          className={cn('flex gap-1 rounded-lg bg-slate-100 p-1', narrow && 'w-full')}
           onKeyDown={(event) => {
             const tabs = ['context', 'reports', 'financials', 'settings'] as const;
             if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
@@ -195,8 +199,8 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
           ))}
         </div>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {(client?.kpis ?? []).map((kpi) => {
+      <div className={cn('mt-4 grid gap-3', narrow ? 'grid-cols-2' : 'grid-cols-4')}>
+        {(client?.kpis ?? []).map((kpi, kpiIndex) => {
           const selected = openKpi === kpi.id;
           return (
             <button
@@ -205,15 +209,15 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
               aria-pressed={selected}
               className={cn(
                 'rounded-xl border bg-white p-3 text-left',
-                selected && 'ring-2 ring-sky-500',
                 openKpi && !selected && 'opacity-50',
-                !reduced && 'transition',
+                !reduced && 'card-rise transition',
               )}
+              style={!reduced ? { animationDelay: `${kpiIndex * 60}ms` } : undefined}
               onClick={() => setOpenKpi(selected ? null : kpi.id)}
             >
               <p className="text-xs text-slate-500">{kpi.label}</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">{kpi.value}</p>
-              <Spark values={kpi.series} />
+              <Spark values={kpi.series} reduced={reduced} />
               {selected ? <p className="mt-2 text-xs text-slate-500">This period against the last four weeks.</p> : null}
             </button>
           );
@@ -275,7 +279,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
+            <div className={cn('flex gap-2', narrow ? 'flex-col' : 'flex-wrap')}>
               <label className="min-w-[12rem] flex-1 text-sm">
                 <span className="sr-only">Search context</span>
                 <input
@@ -314,7 +318,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
             </div>
             <ul className="space-y-2">
               {entries.map((entry) => (
-                <li key={entry.id} className={cn('rounded-lg border p-3 text-sm', !reduced && 'transition')}>
+                <li key={entry.id} className={cn('rounded-lg border p-3 text-sm', !reduced && 'card-rise transition')}>
                   <span className="text-xs uppercase text-slate-500">{entry.kind}{entry.author ? ` · ${entry.author}` : ''}{entry.at ? ` · ${entry.at}` : ''}</span>
                   <p className="mt-1"><MentionText text={entry.text} /></p>
                   {entry.files?.length ? (

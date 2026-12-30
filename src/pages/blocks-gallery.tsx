@@ -326,6 +326,7 @@ export function BlocksGallery() {
               onReject={(agent) => resolve(agent.id, 'stopped', `Rejected ${agent.task}`)}
               onRetry={(agent) => resolve(agent.id, 'running', `Retrying ${agent.task}`)}
               onDismiss={(agent) => resolve(agent.id, 'done', `Dismissed ${agent.task}`)}
+              onSelect={(agent) => setNotice(`Opened ${agent.name}: ${agent.task}`)}
             />
           ) : null}
           {slug === 'mission-timeline' ? (
@@ -572,15 +573,38 @@ export function BlocksGallery() {
             <RevenueChat
               turns={turns}
               starters={['How did revenue do last month?', 'Which plan grew fastest?']}
-              onAsk={(question, focus) => setTurns((current) => [...current, { role: 'user', text: question, quote: focus?.label }, {
-                role: 'assistant',
-                text: question.toLowerCase().includes('plan') ? 'Team grew fastest, from 110 to 128 seats this month.' : `Here is the latest figure for “${question}”.`,
-                kpis: [{ label: 'Revenue', value: '$128k', change: '+12%' }, { label: 'Team seats', value: '512' }],
-                chart: question.toLowerCase().includes('plan')
-                  ? { kind: 'split', groups: [{ name: 'Plans', parts: [{ name: 'Team', value: 46 }, { name: 'Pro', value: 31 }, { name: 'Starter', value: 23 }] }] }
-                  : { kind: 'trend', labels: ['W1', 'W2', 'W3', 'W4'], current: [28, 31, 34, 35], previous: [24, 26, 29, 30] },
-                caption: question.toLowerCase().includes('plan') ? 'Plan mix' : 'Weekly revenue',
-              }])}
+              onAsk={(question, focus) => {
+                const asked = question.toLowerCase();
+                const plan = asked.includes('plan') || asked.includes('seat');
+                const region = asked.includes('region') || asked.includes('europe');
+                const forecast = asked.includes('forecast') || asked.includes('q4');
+                const churn = asked.includes('churn');
+                setTurns((current) => [...current, { role: 'user', text: question, quote: focus?.label }, {
+                  role: 'assistant',
+                  text: focus
+                    ? `${focus.label} ran from ${focus.detail}.`
+                    : plan
+                      ? 'Team grew fastest, from 110 to 128 seats this month.'
+                      : region
+                        ? 'Europe still brings in half of revenue, and North America grew fastest.'
+                        : forecast
+                          ? 'Q4 is on track for $412k if weekly revenue holds near $35k.'
+                          : churn
+                            ? 'Churn settled at 2.1%, down 0.6 points from last quarter.'
+                            : 'Revenue finished at $128k, up 12% on last year, with the jump in the last two weeks.',
+                  kpis: plan
+                    ? [{ label: 'Team seats', value: '128', change: '+16%' }, { label: 'Pro seats', value: '86', change: '+4%' }]
+                    : churn
+                      ? [{ label: 'Churn', value: '2.1%', change: '−0.6%' }, { label: 'Revenue', value: '$128k', change: '+12%' }]
+                      : [{ label: 'Revenue', value: '$128k', change: '+12%' }, { label: 'Orders', value: '1,842' }, { label: 'AOV', value: '$69' }],
+                  chart: plan || region
+                    ? { kind: 'split', groups: [{ name: region ? 'Regions' : 'Plans', parts: region ? [{ name: 'Europe', value: 613 }, { name: 'North America', value: 421 }, { name: 'Asia-Pacific', value: 161 }] : [{ name: 'Team', value: 46 }, { name: 'Pro', value: 31 }, { name: 'Starter', value: 23 }] }] }
+                    : forecast
+                      ? { kind: 'forecast', labels: ['W1', 'W2', 'W3', 'W4', 'W5'], current: [28, 31, 34, 35, 36], previous: [24, 26, 29, 30, 32] }
+                      : { kind: 'trend', labels: ['W1', 'W2', 'W3', 'W4'], current: [28, 31, 34, 35], previous: [24, 26, 29, 30] },
+                  caption: plan ? 'Plan mix' : region ? 'Region split' : forecast ? 'Q4 forecast' : 'Weekly revenue',
+                }]);
+              }}
             />
           ) : null}
           {slug === 'pricing-plans' ? (

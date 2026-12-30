@@ -14,7 +14,7 @@ import {
   type MissionEvent,
   type MissionFilter,
 } from './shared';
-import { AgentRecap } from '../components/library/agent-recap';
+import { AgentRecap, type RecapEvent } from '../components/library/agent-recap';
 
 export type MissionTimelineProps = {
   agents: MissionAgent[];
@@ -52,12 +52,14 @@ export function MissionTimeline({
   const clock = useNow(now, true);
   const [inner, setInner] = useState<MissionFilter>(defaultFilter);
   const [openInbox, setOpenInbox] = useState<string | null>(null);
+  const [held, setHeld] = useState<Record<string, MissionAgent['status']>>({});
+  const [pointed, setPointed] = useState<string | null>(null);
   const current = filter ?? inner;
   const setFilter = (next: MissionFilter) => {
     if (filter === undefined) setInner(next);
     onFilterChange?.(next);
   };
-  const all = useMemo(() => flattenMission(agents), [agents]);
+  const all = useMemo(() => flattenMission(agents).map((agent) => (held[agent.id] ? { ...agent, status: held[agent.id] } : agent)), [agents, held]);
   const counts = {
     all: all.length,
     running: all.filter((agent) => agent.status === 'running').length,
@@ -66,6 +68,14 @@ export function MissionTimeline({
   };
   const visible = all.filter((agent) => matchesFilter(agent, current));
   const inbox = visible.filter((agent) => agent.status === 'waiting' || agent.status === 'failed');
+  const liveEvents = events.map((event) => {
+    const agent = all.find((item) => item.id === event.agent);
+    if (!agent) return event;
+    if (agent.status === 'waiting') return { ...event, kind: 'needs' as const };
+    if (agent.status === 'failed') return { ...event, kind: 'failed' as const };
+    if (event.kind === 'needs' || event.kind === 'failed') return { ...event, kind: 'done' as const };
+    return event;
+  });
   const laneAgents: LaneAgent[] = visible.map((agent) => ({ id: agent.id, name: agent.name, model: agent.model, avatar: agent.avatar }));
   const { ref, width } = useContainerWidth<HTMLElement>();
   const split = width === 0 || width >= 860;
@@ -87,7 +97,32 @@ export function MissionTimeline({
         <h2 className="text-lg font-semibold">{title}</h2>
         <FilterRadios value={current} counts={counts} onChange={setFilter} />
       </div>
-      <AgentRecap events={events.filter((event) => visible.some((agent) => agent.id === event.agent) || current === 'all')} since={since} />
+      <AgentRecap
+        events={liveEvents.filter((event) => visible.some((agent) => agent.id === event.agent) || current === 'all')}
+        since={since}
+        until={clock}
+        onPoint={(event: RecapEvent | null) => setPointed(event?.agent ?? null)}
+        onAction={(event) => {
+          const agent = all.find((item) => item.id === event.agent);
+          if (!agent) return;
+          if (event.kind === 'needs') {
+            setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'done' }));
+            onApprove?.(agent);
+          }
+          if (event.kind === 'failed') {
+            setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'running' }));
+            onRetry?.(agent);
+          }
+        }}
+        onUndo={(event) => {
+          if (!event.agent) return;
+          setHeld((currentHeld) => {
+            const next = { ...currentHeld };
+            delete next[event.agent!];
+            return next;
+          });
+        }}
+      />
       <div className={cn('grid min-w-0 gap-4 overflow-x-auto', split && 'grid-cols-[minmax(0,1fr)_280px]')}>
         <AgentLanes
           agents={laneAgents}
@@ -97,7 +132,10 @@ export function MissionTimeline({
           title="Lanes"
           onApprove={(task) => {
             const agent = all.find((item) => item.id === task.agentId);
-            if (agent) onApprove?.(agent);
+            if (agent) {
+              setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'done' }));
+              onApprove?.(agent);
+            }
           }}
           onReject={(task) => {
             const agent = all.find((item) => item.id === task.agentId);
@@ -109,7 +147,7 @@ export function MissionTimeline({
           {inbox.map((agent) => {
             const open = openInbox === agent.id;
             return (
-              <Card key={agent.id} className="p-3">
+              <Card key={agent.id} className={cn('p-3', pointed && pointed !== agent.id && 'opacity-40')}>
                 <button type="button" className="w-full text-left" aria-expanded={open} aria-label={`Open ${agent.task}`} onClick={() => setOpenInbox(open ? null : agent.id)}>
                   <div className="font-medium">{agent.task}</div>
                   <p className="text-xs text-slate-500">{agent.ask ?? agent.error}</p>
@@ -119,13 +157,13 @@ export function MissionTimeline({
                   <div className="mt-2 flex gap-2">
                     {agent.status === 'waiting' ? (
                       <>
-                        <Button size="sm" onClick={() => onApprove?.(agent)}>Approve</Button>
+                        <Button size="sm" onClick={() => { setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'done' })); onApprove?.(agent); }}>Approve</Button>
                         <Button size="sm" variant="secondary" onClick={() => onReject?.(agent)}>Reject</Button>
                       </>
                     ) : (
                       <>
-                        <Button size="sm" onClick={() => onRetry?.(agent)}>Retry</Button>
-                        <Button size="sm" variant="secondary" onClick={() => onDismiss?.(agent)}>Dismiss</Button>
+                        <Button size="sm" onClick={() => { setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'running' })); onRetry?.(agent); }}>Retry</Button>
+                        <Button size="sm" variant="secondary" onClick={() => { setHeld((currentHeld) => ({ ...currentHeld, [agent.id]: 'done' })); onDismiss?.(agent); }}>Dismiss</Button>
                       </>
                     )}
                   </div>

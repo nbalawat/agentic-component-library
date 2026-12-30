@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { usePrefersReducedMotion } from '../lib/motion';
 
 export type InvoiceLine = { id: string; name: string; qty: number; rate: number; tax: number; group?: string };
@@ -49,6 +50,8 @@ export function InvoiceCredit({
   className,
 }: InvoiceCreditProps) {
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLDivElement>();
+  const narrow = width > 0 && width < 560;
   const [sheet, setSheet] = useState<'invoice' | 'credit'>('invoice');
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [amounts, setAmounts] = useState<Record<string, number>>({});
@@ -70,9 +73,15 @@ export function InvoiceCredit({
   }, []);
 
   return (
-    <div className={cn('space-y-3 dark:text-slate-100', className)}>
+    <div ref={ref} className={cn('space-y-3 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Documents" className="inline-flex rounded-lg bg-slate-100 p-1">
+        <div role="tablist" aria-label="Documents" className="relative inline-flex rounded-lg bg-slate-100 p-1">
+          <span
+            aria-hidden
+            data-chip={reduced ? 'still' : 'glide'}
+            className={cn('absolute inset-y-1 w-[calc(50%-4px)] rounded-md bg-white shadow-sm', !reduced && 'transition-transform duration-300')}
+            style={{ transform: sheet === 'credit' ? 'translateX(100%)' : 'translateX(0)' }}
+          />
           {(['invoice', 'credit'] as const).map((id) => (
             <button
               key={id}
@@ -81,7 +90,7 @@ export function InvoiceCredit({
               role="tab"
               aria-selected={sheet === id}
               tabIndex={sheet === id ? 0 : -1}
-              className={cn('rounded-md px-3 py-1 text-sm', sheet === id && 'bg-white shadow-sm')}
+              className={cn('relative z-10 rounded-md px-3 py-1 text-sm', sheet === id && 'text-slate-900')}
               onClick={() => setSheet(id)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowRight' || event.key === 'End') setSheet('credit');
@@ -94,9 +103,11 @@ export function InvoiceCredit({
         </div>
         <p className="text-2xl font-semibold tabular-nums">{money(sheet === 'invoice' ? invoiceTotal : creditTotal, currency)}</p>
       </div>
-      <Card role="tabpanel" hidden={sheet !== 'invoice'} aria-hidden={sheet !== 'invoice'} className={cn('p-5 shadow-sm', !reduced && 'transition-transform duration-300', sheet === 'invoice' && !reduced && 'translate-x-0')}>
+      <div className="relative pt-12">
+      <Card role="tabpanel" aria-hidden={sheet !== 'invoice'} {...(sheet !== 'invoice' ? { inert: '' } : {})} className={cn('bg-white p-5 shadow-md dark:bg-slate-900', sheet !== 'invoice' && 'absolute inset-x-6 top-0 z-0 h-10 overflow-hidden rounded-t-xl px-4 py-2 shadow-sm', sheet === 'invoice' && 'relative z-10', !reduced && 'transition-all duration-300')} data-sheet="invoice" data-tucked={sheet !== 'invoice' ? 'true' : 'false'}>
         <p className="text-xs uppercase tracking-wide text-slate-400">Invoice</p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        {sheet === 'invoice' ? <>
+        <div className={cn('mt-3 grid gap-4', narrow ? 'grid-cols-1' : 'grid-cols-2')}>
           <div><h3 className="text-xs uppercase text-slate-500">From</h3><p className="font-medium">{seller.name}</p>{seller.lines.map((line) => <p key={line} className="text-sm text-slate-500">{line}</p>)}</div>
           <div><h3 className="text-xs uppercase text-slate-500">To</h3><p className="font-medium">{buyer.name}</p>{buyer.lines.map((line) => <p key={line} className="text-sm text-slate-500">{line}</p>)}</div>
         </div>
@@ -107,7 +118,7 @@ export function InvoiceCredit({
           {period ? <div><dt className="text-xs uppercase text-slate-400">Billing period</dt><dd>{period}</dd></div> : null}
         </dl>
         <table className="mt-4 w-full text-sm">
-          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className="font-medium max-[560px]:hidden">Rate</th><th className="font-medium max-[560px]:hidden">Tax</th><th className="text-right font-medium">Price</th></tr></thead>
+          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className={cn('font-medium', narrow && 'hidden')}>Rate</th><th className={cn('font-medium', narrow && 'hidden')}>Tax</th><th className="text-right font-medium">Price</th></tr></thead>
           <tbody>
             {groupedLines.map((group) => (
               <Fragment key={group.group ?? group.lines[0]?.id}>
@@ -116,8 +127,8 @@ export function InvoiceCredit({
                   <tr key={line.id} className="border-t border-slate-100">
                     <td className="py-2">{line.name}</td>
                     <td className="text-center">{line.qty}</td>
-                    <td className="text-center max-[560px]:hidden">{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
-                    <td className="text-center max-[560px]:hidden">{Math.round((line.tax || 0) * 100)}%</td>
+                    <td className={cn('text-center', narrow && 'hidden')}>{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
+                    <td className={cn('text-center', narrow && 'hidden')}>{Math.round((line.tax || 0) * 100)}%</td>
                     <td className="text-right">{money(lineNet(line), currency)}</td>
                   </tr>
                 ))}
@@ -131,9 +142,11 @@ export function InvoiceCredit({
           <p className="font-medium">Total {money(invoiceTotal, currency)}</p>
         </div>
         <Button className="mt-3" onClick={() => { setSheet('credit'); creditTab.current?.focus(); }}>Credit invoice</Button>
+        </> : null}
       </Card>
-      <Card role="tabpanel" hidden={sheet !== 'credit'} aria-hidden={sheet !== 'credit'} className="p-5 shadow-sm">
+      <Card role="tabpanel" aria-hidden={sheet !== 'credit'} {...(sheet !== 'credit' ? { inert: '' } : {})} className={cn('bg-white p-5 shadow-md dark:bg-slate-900', sheet !== 'credit' && 'absolute inset-x-6 top-0 z-0 h-10 overflow-hidden rounded-t-xl px-4 py-2 shadow-sm', sheet === 'credit' && 'relative z-10', !reduced && 'transition-all duration-300')} data-sheet="credit" data-tucked={sheet !== 'credit' ? 'true' : 'false'}>
         <p className="text-xs uppercase tracking-wide text-slate-400">Credit note</p>
+        {sheet === 'credit' ? <>
         <p className="mt-2 text-sm">Credit note {creditNo} · related invoice {invoiceNo}</p>
         <ul className="mt-3 space-y-2">
           {lines.map((line) => {
@@ -146,9 +159,10 @@ export function InvoiceCredit({
                     checked={Boolean(picked[line.id])}
                     onChange={(event) => setPicked((current) => ({ ...current, [line.id]: event.target.checked }))}
                   />
+                  {picked[line.id] ? <span aria-hidden data-check={reduced ? 'still' : 'draw'} className={cn(!reduced && 'check-pop')}>✓</span> : null}
                   {line.name}
                 </label>
-                <span className="text-slate-500">{money(max, currency)}</span>
+                <span className={cn('text-slate-500', narrow && 'hidden')}>{money(max, currency)}</span>
                 <label className="ml-auto flex items-center gap-1">
                   Amount
                   <input
@@ -187,7 +201,9 @@ export function InvoiceCredit({
           <Button ref={editButton} variant="secondary" onClick={() => { setSheet('invoice'); invoiceTab.current?.focus(); }}>Edit invoice</Button>
           <Button ref={issueButton} disabled={!creditTotal} onClick={() => { if (!creditTotal) return; onIssue?.(credits, creditTotal); setIssued(true); editButton.current?.focus(); }}>Issue</Button>
         </div>
+        </> : null}
       </Card>
+      </div>
     </div>
   );
 }

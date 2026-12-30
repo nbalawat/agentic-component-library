@@ -148,7 +148,7 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
                   <p className="mt-1 text-xs text-slate-500">{app.description}</p>
                   {app.connected ? (
                     <Button
-                      className="mt-3"
+                      className="app-disconnect mt-3"
                       size="sm"
                       variant="secondary"
                       loading={busy === app.id}

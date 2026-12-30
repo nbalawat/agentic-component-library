@@ -7,6 +7,8 @@ import { ToolCallCard } from '../components/library/tool-call-card';
 import { TraceWaterfall } from '../components/library/trace-waterfall';
 import { elapsedMs, useNow } from '../lib/clock';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
+import { usePrefersReducedMotion } from '../lib/motion';
 import { formatCost as defaultFormatCost, formatDuration, statusLabel } from '../lib/format';
 import type { TreeAgent } from '../lib/tree';
 
@@ -139,6 +141,9 @@ function AgentCard({
   formatCost,
   onSelect,
   onToggleCall,
+  narrow,
+  depth = 0,
+  reduced,
 }: {
   agent: RunSpan;
   selected: boolean;
@@ -149,11 +154,14 @@ function AgentCard({
   formatCost: (amount: number) => string;
   onSelect: () => void;
   onToggleCall: (id: string) => void;
+  narrow?: boolean;
+  depth?: number;
+  reduced?: boolean;
 }) {
   const calls = callsOf(agent);
   const duration = elapsedMs(startedAt + agent.start, agent.end !== undefined ? startedAt + agent.end : undefined, now);
   return (
-    <Card className={cn('w-[280px] p-3', dimmed && 'opacity-40', selected && 'ring-2 ring-accent')}>
+    <Card className={cn('p-3', narrow ? 'w-full' : 'w-[280px]', dimmed && 'opacity-40', selected && 'ring-2 ring-accent')} style={narrow ? { marginLeft: depth * 16 } : undefined} data-indent={narrow ? String(depth) : '0'}>
       <button
         type="button"
         className="flex w-full items-start gap-2 text-left"
@@ -202,7 +210,9 @@ function AgentCard({
                   }
                 }}
               >
-                <span className={cn('h-2 flex-1 rounded-full', failed ? 'bg-red-400' : call.status === 'running' ? 'bg-sky-400' : 'bg-slate-300')} style={{ maxWidth: `${Math.min(100, Math.max(12, callDuration / 200))}%` }} />
+                <span className={cn('relative h-2 flex-1 overflow-hidden rounded-full', failed ? 'bg-red-400' : call.status === 'running' ? 'bg-sky-400' : 'bg-slate-300')} style={{ maxWidth: `${Math.min(100, Math.max(12, callDuration / 200))}%` }} data-sheen={call.status === 'running' && !reduced ? 'true' : undefined}>
+                  {call.status === 'running' && !reduced ? <span className="sheen-sweep absolute inset-y-0 w-6 bg-white/50" /> : null}
+                </span>
                 <span className="truncate">{call.name}</span>
                 <span className="text-slate-500">{formatDuration(callDuration)}</span>
               </button>
@@ -255,11 +265,14 @@ export function RunInspector({
     onCallChange?.(id);
   };
   const focus = picked ? agents.find((agent) => agent.id === picked) ?? run : run;
+  const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const narrow = width > 0 && width < 720;
   const callCount = agents.reduce((sum, agent) => sum + callsOf(agent).length, 0);
   const failed = agents.reduce((sum, agent) => sum + callsOf(agent).filter((item) => item.status === 'failed' || item.status === 'error').length, 0);
 
   return (
-    <section className={cn('space-y-4 dark:text-slate-100', className)} aria-label="Run inspector">
+    <section ref={ref} className={cn('space-y-4 dark:text-slate-100', className)} aria-label="Run inspector">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold">{run.name}</h2>
         <p aria-live="polite" className="text-sm text-slate-500">{agents.length} agents</p>
@@ -272,7 +285,7 @@ export function RunInspector({
         <div><dt className="text-xs text-slate-500">Agents</dt><dd className="font-medium">{picked ? 1 : agents.length}</dd></div>
         <div><dt className="text-xs text-slate-500">Duration</dt><dd className="font-medium">{formatDuration(elapsedMs(startedAt + focus.start, focus.end !== undefined ? startedAt + focus.end : undefined, clock) ?? 0)}</dd></div>
       </dl>
-      <div className="flex flex-wrap items-start gap-4">
+      <div className={cn('flex items-start gap-4', narrow ? 'flex-col' : 'flex-wrap')}>
         {supervisor ? (
           <div className="border-r border-dashed pr-4">
             <p className="mb-2 text-xs uppercase tracking-wide text-slate-500">Supervisor</p>
@@ -284,13 +297,15 @@ export function RunInspector({
               now={clock}
               startedAt={startedAt}
               formatCost={formatCost}
+              narrow={narrow}
+              reduced={reduced}
               onSelect={() => setPicked(picked === supervisor.id ? null : supervisor.id)}
               onToggleCall={(id) => setOpenCall(openCall === id ? null : id)}
             />
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-3">
-          {agents.filter((agent) => !supervisor || agent.id !== supervisor.id).map((agent) => (
+        <div className={cn(narrow ? 'flex w-full flex-col gap-2' : 'flex flex-wrap gap-3')}>
+          {agents.filter((agent) => !supervisor || agent.id !== supervisor.id).map((agent, index) => (
             <AgentCard
               key={agent.id}
               agent={agent}
@@ -300,13 +315,16 @@ export function RunInspector({
               now={clock}
               startedAt={startedAt}
               formatCost={formatCost}
+              narrow={narrow}
+              depth={narrow ? Math.min(index, 3) : 0}
+              reduced={reduced}
               onSelect={() => setPicked(picked === agent.id ? null : agent.id)}
               onToggleCall={(id) => setOpenCall(openCall === id ? null : id)}
             />
           ))}
         </div>
       </div>
-      <div className="min-w-0 overflow-x-auto"><AgentTree root={toTree(run, startedAt)} now={clock} title="Who started whom" formatCost={formatCost} /></div>
+      <div className="min-w-0 overflow-x-auto"><AgentTree root={toTree(run, startedAt)} now={clock} title="Who started whom" formatCost={formatCost} onSelect={(agent) => setPicked(picked === agent.id ? null : agent.id)} /></div>
       <TraceWaterfall title="Trace" root={run} now={clock} startedAt={startedAt} />
     </section>
   );

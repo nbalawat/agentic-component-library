@@ -112,18 +112,19 @@ export function AgentOpsSidebar({
             </div>
           ) : null}
           {pinned.map((agent) => (
-            <div key={agent.id} className={cn('rounded-lg border p-2 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none dark:border-slate-700', current === agent.id && 'bg-slate-100 ring-2 ring-slate-400 dark:bg-slate-800 dark:ring-slate-500', !agent.on && 'opacity-70')} aria-current={current === agent.id ? 'true' : undefined}>
-              <div className="flex items-center gap-2 rtl:flex-row-reverse">
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  aria-label={agent.name}
-                  title={agent.name}
-                  onClick={() => {
-                    onSelectAgent?.(agent.id);
-                    onSelect?.(agent.id);
-                  }}
-                >
+            <div key={agent.id} className={cn('relative rounded-lg border p-2 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none dark:border-slate-700', current === agent.id && 'bg-slate-100 ring-2 ring-slate-400 dark:bg-slate-800 dark:ring-slate-500', !agent.on && 'opacity-70')} aria-current={current === agent.id ? 'true' : undefined}>
+              <button
+                type="button"
+                className="absolute inset-0 rounded-lg"
+                aria-label={agent.name}
+                title={agent.name}
+                onClick={() => {
+                  onSelectAgent?.(agent.id);
+                  onSelect?.(agent.id);
+                }}
+              />
+              <div className="relative flex items-center gap-2 rtl:flex-row-reverse">
+                <span className="pointer-events-none flex min-w-0 flex-1 items-center gap-2 text-left">
                   <span className={cn('grid place-items-center rounded', folded && 'h-8 w-8')} style={folded ? { background: `${agent.color ?? '#2563eb'}22` } : undefined}>
                     <PixelMark color={agent.on ? agent.color : '#94a3b8'} busy={Boolean(agent.busy && agent.on && !reduced)} />
                   </span>
@@ -133,9 +134,11 @@ export function AgentOpsSidebar({
                       <span className="block text-xs text-slate-500">{Number.isFinite(agent.runs) ? agent.runs : 0} runs</span>
                     </span>
                   )}
-                </button>
+                </span>
                 {onToggleAgent && !folded ? (
-                  <Switch checked={agent.on} aria-label={agent.name} onCheckedChange={(on) => onToggleAgent(agent.id, on)} />
+                  <span className="relative z-10">
+                    <Switch checked={agent.on} aria-label={agent.name} onCheckedChange={(on) => onToggleAgent(agent.id, on)} />
+                  </span>
                 ) : null}
               </div>
               {!folded && agent.tools?.length ? (

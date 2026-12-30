@@ -71,10 +71,10 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
             if (event.key === 'Escape') setHot(null);
           }}
         >
-          {groups.map((group) => {
+          {groups.map((group, groupIndex) => {
             const groupTotal = group.parts.reduce((sum, part) => sum + part.value, 0);
             return (
-              <li key={group.name}>
+              <li key={group.name} className={cn(!reduced && 'card-rise')} style={!reduced ? { animationDelay: `${groupIndex * 50}ms` } : undefined} data-rise={reduced ? 'settled' : 'in'}>
                 <button type="button" className={cn('flex w-full justify-between text-sm', hot && hot !== group.name && 'opacity-40')} onFocus={() => setHot(group.name)} onBlur={() => setHot(null)} onMouseEnter={() => setHot(group.name)} onMouseLeave={() => setHot(null)}>
                   <span>{group.name}</span>
                   <span className="text-slate-500">{groupTotal.toLocaleString()}</span>

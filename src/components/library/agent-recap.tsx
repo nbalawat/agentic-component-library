@@ -14,6 +14,7 @@ export type RecapEvent = {
   count?: number;
   action?: string;
   doneLabel?: string;
+  agent?: string;
 };
 
 export type AgentRecapProps = {
@@ -24,6 +25,7 @@ export type AgentRecapProps = {
   onAction?: (event: RecapEvent, action: 'primary' | 'review') => void | Promise<unknown>;
   onUndo?: (event: RecapEvent) => void;
   onRedo?: (event: RecapEvent) => void;
+  onPoint?: (event: RecapEvent | null) => void;
   limit?: number;
   replay?: number;
   title?: string;
@@ -42,7 +44,18 @@ function parseEvents(events: unknown[] | undefined): RecapEvent[] {
     count: Number.isFinite(event.count) ? Number(event.count) : undefined,
     action: text(event.action) || undefined,
     doneLabel: text(event.doneLabel) || undefined,
+    agent: text(event.agent) || undefined,
   }));
+}
+
+function asTime(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'string' && value) {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
 }
 
 function laneLabel(kind: RecapKind) {
@@ -65,8 +78,9 @@ export function AgentRecap({
   onAction,
   onUndo,
   onRedo,
+  onPoint,
   limit = 3,
-  replay,
+  replay = 1800,
   title = 'Since you looked',
   locale,
   className,
@@ -74,8 +88,8 @@ export function AgentRecap({
 }: AgentRecapProps) {
   const reduced = usePrefersReducedMotion();
   const list = useMemo(() => parseEvents(events).sort((a, b) => a.at - b.at), [events]);
-  const start = typeof since === 'number' ? since : Date.now() - 45 * 60_000;
-  const end = typeof until === 'number' ? until : Math.max(start + 1, ...list.map((event) => event.at), Date.now());
+  const start = asTime(since) ?? Date.now() - 45 * 60_000;
+  const end = asTime(until) ?? Math.max(start + 1, ...list.map((event) => event.at), Date.now());
   const [acted, setActed] = useState<Record<string, 'done' | 'undone'>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [live, setLive] = useState('');
@@ -88,8 +102,8 @@ export function AgentRecap({
       setDrawn(true);
       return;
     }
-    const frame = window.requestAnimationFrame(() => setDrawn(true));
-    return () => window.cancelAnimationFrame(frame);
+    const timer = window.setTimeout(() => setDrawn(true), Math.max(0, replay) / 8);
+    return () => window.clearTimeout(timer);
   }, [reduced, replay]);
   const lanes: RecapKind[] = ['needs', 'failed', 'done'];
   const counts = {
@@ -151,8 +165,12 @@ export function AgentRecap({
           const at = start + ratio * (end - start);
           const nearest = list.reduce((best, eventItem) => (Math.abs(eventItem.at - at) < Math.abs(best.at - at) ? eventItem : best));
           setHot(nearest.id);
+          onPoint?.(nearest);
         }}
-        onMouseLeave={() => setHot(null)}
+        onMouseLeave={() => {
+          setHot(null);
+          onPoint?.(null);
+        }}
       >
         <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
@@ -180,7 +198,8 @@ export function AgentRecap({
             pathLength={1}
             strokeDasharray={1}
             strokeDashoffset={drawn ? 0 : 1}
-            className={reduced ? undefined : 'transition-[stroke-dashoffset] duration-700'}
+            className={reduced ? undefined : 'transition-[stroke-dashoffset]'}
+            style={reduced ? undefined : { transitionDuration: `${Math.max(0, replay)}ms` }}
             points={list.map((event) => {
               const x = ((event.at - start) / (end - start)) * 100;
               const y = event.kind === 'failed' ? 8 : event.kind === 'needs' ? 14 : 22;
@@ -231,10 +250,10 @@ export function AgentRecap({
                   <article
                     key={event.id}
                     className={cn('flex min-h-28 flex-col rounded-lg border p-3', hot === event.id && 'bg-slate-50', !reduced && drawn && 'card-rise')}
-                    onMouseEnter={() => setHot(event.id)}
-                    onMouseLeave={() => setHot(null)}
-                    onFocus={() => setHot(event.id)}
-                    onBlur={() => setHot(null)}
+                    onMouseEnter={() => { setHot(event.id); onPoint?.(event); }}
+                    onMouseLeave={() => { setHot(null); onPoint?.(null); }}
+                    onFocus={() => { setHot(event.id); onPoint?.(event); }}
+                    onBlur={() => { setHot(null); onPoint?.(null); }}
                   >
                     <p className="text-sm font-medium">{event.title}</p>
                     {event.detail ? <p className="mt-1 text-xs text-slate-500">{event.detail}</p> : null}

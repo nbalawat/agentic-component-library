@@ -1,4 +1,4 @@
-import { PointerEvent, useState } from 'react';
+import { PointerEvent, useEffect, useRef, useState } from 'react';
 import { ChatComposer } from '../components/library/chat-composer';
 import { EmptyState } from '../components/library/empty-state';
 import { ModelUsage } from '../components/library/model-usage';
@@ -31,6 +31,38 @@ export type RevenueChatProps = {
   className?: string;
 };
 
+function Words({ text, reduced }: { text: string; reduced: boolean }) {
+  const words = text.split(/(\s+)/);
+  const [count, setCount] = useState(reduced ? words.length : 1);
+  useEffect(() => {
+    if (reduced) {
+      setCount(words.length);
+      return;
+    }
+    setCount(1);
+    const timer = window.setInterval(() => {
+      setCount((value) => {
+        if (value >= words.length) {
+          window.clearInterval(timer);
+          return value;
+        }
+        return value + 1;
+      });
+    }, 40);
+    return () => window.clearInterval(timer);
+  }, [reduced, text, words.length]);
+  const done = count >= words.length;
+  return (
+    <p aria-busy={!done} data-words={done ? 'settled' : 'in'}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words.slice(0, count).map((word, index) => <span key={`${word}-${index}`} className={reduced ? undefined : 'word-in'}>{word}</span>)}
+        {!done && !reduced ? <span className="ml-0.5 inline-block h-4 w-px bg-slate-900 align-middle" data-caret="true" /> : null}
+      </span>
+    </p>
+  );
+}
+
 function pointFromEvent(event: PointerEvent<HTMLDivElement>, count: number) {
   const box = event.currentTarget.getBoundingClientRect();
   const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / Math.max(1, box.width)));
@@ -44,6 +76,12 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
   const [highlight, setHighlight] = useState(0);
   const [copied, setCopied] = useState('');
   const reduced = usePrefersReducedMotion();
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [turns.length, busy, pick]);
 
   const ask = async (question: string, focus?: RevenueFocus) => {
     if (!question.trim()) return;
@@ -63,7 +101,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
 
   return (
     <section aria-label="Revenue chat" className={cn('mx-auto flex h-[720px] max-w-[760px] flex-col', className)}>
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 pb-16">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto p-3 pb-6">
         {loading ? <Skeleton /> : null}
         {empty && !turns.length ? (
           <EmptyState
@@ -87,7 +125,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
               </>
             ) : (
               <>
-                <p>{turn.text}</p>
+                <Words text={turn.text} reduced={reduced} />
                 <button
                   type="button"
                   className="mt-1 text-xs text-slate-500"
@@ -99,7 +137,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
                   {copied.startsWith('Copied:') && copied.includes(turn.text.slice(0, 40)) ? 'Copied' : 'Copy'}
                 </button>
                 {turn.kpis?.length ? (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  <div className={cn('mt-2 grid gap-2 sm:grid-cols-3', !reduced && 'card-rise')} data-rise={reduced ? 'still' : 'in'}>
                     {turn.kpis.map((kpi) => <StatCard key={kpi.label} label={kpi.label} value={kpi.value} footer={kpi.change} />)}
                   </div>
                 ) : null}
@@ -230,6 +268,14 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
             </label>
             <button type="submit" className="mt-2 rounded-md bg-slate-900 px-3 py-1 text-sm text-white">Ask</button>
           </form>
+        ) : null}
+        {busy ? (
+          <p className="flex items-center gap-2 text-sm text-slate-500" data-busy="reading">
+            <span className={cn('grid h-3 w-3 grid-cols-3 gap-px', !reduced && 'pixel-twinkle')} aria-hidden data-mark={reduced ? 'still' : 'twinkle'}>
+              {Array.from({ length: 9 }, (_, index) => <span key={index} className="rounded-[1px] bg-slate-700" />)}
+            </span>
+            Reading Stripe and HubSpot…
+          </p>
         ) : null}
         <p className="sr-only" aria-live="polite">{busy ? 'Working on an answer' : copied}</p>
       </div>

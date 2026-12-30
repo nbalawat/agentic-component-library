@@ -23,6 +23,10 @@ export type KpiBoardProps = {
   defaultSegment?: string;
   onSegmentChange?: (id: string) => void;
   compareLabel?: string;
+  currentLabel?: string;
+  previousLabel?: string;
+  formatMoney?: (value: number) => string;
+  icon?: string;
   title?: string;
   setup?: { label: string; onClick: () => void };
   action?: { label: string; onClick: () => void };
@@ -155,6 +159,10 @@ export function KpiBoard({
   defaultSegment,
   onSegmentChange,
   compareLabel = 'vs. last period',
+  currentLabel = 'This period',
+  previousLabel = 'Last period',
+  formatMoney,
+  icon,
   title,
   setup,
   action,
@@ -169,6 +177,7 @@ export function KpiBoard({
   const { ref, width } = useContainerWidth<HTMLElement>();
   const statsCols = width === 0 || width >= 820 ? 'grid-cols-3' : width >= 600 ? 'grid-cols-2' : 'grid-cols-1';
   const split = width === 0 || width >= 820;
+  const reduced = usePrefersReducedMotion();
 
   return (
     <section ref={ref} aria-label={title ?? 'KPI board'} className={cn('space-y-3 dark:text-slate-100', className)}>
@@ -185,16 +194,17 @@ export function KpiBoard({
         />
       </div>
       <div className={cn('grid gap-3', statsCols)}>
-        {(board?.stats ?? []).slice(0, 3).map((stat) => (
+        {(board?.stats ?? []).slice(0, 3).map((stat, statIndex) => (
+          <div key={stat.id} className={cn(!reduced && 'card-rise')} style={!reduced ? { animationDelay: `${statIndex * 70}ms` } : undefined} data-rise={reduced ? 'settled' : 'in'}>
           <StatCard
-            key={stat.id}
             label={stat.label}
-            value={<RollingValue value={stat.value} />}
+            value={<RollingValue value={formatMoney && /[\d]/.test(stat.value) && !stat.value.includes('$') ? formatMoney(Number(stat.value.replace(/[^\d.-]/g, ''))) : stat.value} />}
             change={stat.change}
             changeLabel={compareLabel}
             lowerIsBetter={stat.lowerIsBetter}
             chart={stat.series?.length ? <TrendChart label={`${stat.label} trend`} series={stat.series} variant="sparkline" height={48} /> : null}
           />
+          </div>
         ))}
       </div>
       <div className={cn('grid gap-3', split && 'grid-cols-[2fr_1fr]')}>
@@ -213,12 +223,12 @@ export function KpiBoard({
           <TrendChart
             label="Overview"
             labels={board?.overview.labels}
-            series={[{ name: 'This period', values: overview?.current ?? [] }, { name: 'Last period', values: overview?.previous ?? [] }]}
+            series={[{ name: currentLabel, values: overview?.current ?? [] }, { name: previousLabel, values: overview?.previous ?? [] }]}
           />
         </div>
         <div className="rounded-xl border bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <h3 className="font-medium">{board?.focus.label}</h3>
+            <h3 className="font-medium">{icon ? <span aria-hidden className="mr-1">{icon}</span> : null}{board?.focus.label}</h3>
             {setup ? <Button size="sm" variant="secondary" onClick={setup.onClick}>{setup.label}</Button> : null}
           </div>
           <p className="mt-2 text-2xl font-semibold"><RollingValue value={board?.focus.value ?? ''} /></p>

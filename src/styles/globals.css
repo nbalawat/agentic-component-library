@@ -98,6 +98,39 @@ html.dark, html[data-theme="dark"] {
 .badge-halo { animation: badge-halo 1.8s ease-out infinite; }
 .dialog-rise { animation: dialog-rise 180ms ease-out both; }
 .sheen-sweep { animation: sheen-sweep 1.6s linear infinite; }
+@keyframes line-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes cell-sweep {
+  from { opacity: 0.2; transform: scaleY(0.4); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rank-slide {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes word-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.line-draw { stroke-dasharray: 1; animation: line-draw 640ms ease-out both; }
+.cell-sweep { animation: cell-sweep 280ms ease-out both; }
+.rank-slide { animation: rank-slide 280ms ease-out both; }
+.word-in { animation: word-in 80ms ease-out both; }
+.app-disconnect { opacity: 0; }
+.group:hover .app-disconnect,
+.group:focus-within .app-disconnect,
+.app-disconnect:focus-visible { opacity: 1; }
+@media (pointer: coarse) {
+  .app-disconnect { opacity: 1; }
+}
+.agent-tree-link { stroke: #64748b; color: #64748b; fill: currentColor; }
+.dark .agent-tree-link,
+[data-theme="dark"] .agent-tree-link { stroke: #cbd5e1; }
+.agent-tree-link[data-muted="true"] { stroke: #cbd5e1; }
+.dark .agent-tree-link[data-muted="true"],
+[data-theme="dark"] .agent-tree-link[data-muted="true"] { stroke: #64748b; }
 .ui-sklc-loading { animation-delay: 150ms; }
 dialog[open] {
   position: fixed;

@@ -63,6 +63,7 @@ export function ComputerUse({
           <span className="h-2 w-2 rounded-full bg-emerald-300" />
         </span>
         <span className="truncate">{url ?? 'about:blank'}</span>
+        <span aria-hidden data-line={yours ? 'held' : 'live'} className={cn('h-0.5 w-8 rounded-full', yours ? 'bg-orange-500' : 'bg-pink-400')} />
         <span className="ml-auto flex min-w-0 items-center gap-1 truncate">
           {status === 'running' && !yours ? (
             <span className={cn('grid h-3 w-3 grid-cols-3 gap-px', !reduced && 'pixel-twinkle')} aria-hidden data-mark={reduced ? 'still' : 'twinkle'}>
@@ -78,6 +79,7 @@ export function ComputerUse({
           <Button size="sm" onClick={() => { setHeld('you'); onTakeOver?.(); }}>Take over</Button>
         )}
       </div>
+      {yours ? <div aria-hidden data-line="held" className="h-1 w-full bg-orange-500" /> : <div aria-hidden data-line="live" className="h-1 w-full bg-pink-400" />}
       <div className="grid min-h-[240px] gap-3 p-4 md:grid-cols-[1fr_200px]">
         <div className="relative aspect-[2/1] overflow-hidden rounded-lg border bg-slate-50 p-4 max-[420px]:aspect-[16/10]">
           {children ?? (

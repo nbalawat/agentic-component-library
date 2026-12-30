@@ -41,6 +41,7 @@ function AgentCard({
   onOpenResolve,
   reduced,
   activeId,
+  selectedId,
   parentId,
   leaveDelay = 0,
 }: {
@@ -54,6 +55,7 @@ function AgentCard({
   onOpenResolve: (agent: TreeAgent) => void;
   reduced: boolean;
   activeId?: string | null;
+  selectedId?: string | null;
   parentId?: string;
   leaveDelay?: number;
 }) {
@@ -92,12 +94,13 @@ function AgentCard({
         data-muted={muted ? 'true' : 'false'}
         aria-label={`${agent.name}: ${statusLabel(agent.status)}`}
         aria-expanded={children.length ? !folded : undefined}
-        aria-selected={undefined}
+        aria-selected={onSelect ? selectedId === agent.id : undefined}
         tabIndex={onSelect || children.length ? 0 : -1}
         className={cn(
           'flex min-h-[7.5rem] w-[220px] max-w-full min-w-0 flex-col rounded-xl border bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
           depth > 0 && 'min-[560px]:w-full',
           muted && 'opacity-60',
+          selectedId === agent.id && 'ring-2 ring-accent',
           !reduced && 'transition-[transform,opacity] duration-300',
           rising && !reduced && 'card-rise',
           leaving && 'pointer-events-none opacity-0',
@@ -144,12 +147,12 @@ function AgentCard({
                 </Badge>
               )}
             </div>
-            {agent.model ? <div className="text-xs text-slate-500">{agent.model}</div> : null}
+            {agent.model ? <div className="text-xs text-slate-500 dark:text-slate-300">{agent.model}</div> : null}
           </div>
         </div>
         <p className="mt-2 line-clamp-2 text-sm text-slate-700 dark:text-slate-200">{agent.task}</p>
-        <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-          <span className={cn(climbing && !reduced && 'bg-gradient-to-r from-slate-500 via-slate-300 to-slate-500 bg-clip-text text-transparent animate-pulse motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-slate-500')}>
+        <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-300">
+          <span className={cn(climbing && !reduced && 'bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 bg-clip-text text-transparent animate-pulse dark:from-slate-100 dark:via-white dark:to-slate-100 motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-slate-600 motion-reduce:dark:text-slate-200')}>
             {cost === undefined ? '—' : format(cost)}
             {duration !== undefined ? ` · ${formatDuration(duration)}` : ''}
           </span>
@@ -207,6 +210,7 @@ function AgentCard({
               onOpenResolve={onOpenResolve}
               reduced={reduced}
               activeId={activeId}
+              selectedId={selectedId}
               parentId={agent.id}
               leaveDelay={leaving && !reduced ? (children.length - 1 - index) * 80 : 0}
             />
@@ -238,6 +242,7 @@ export function AgentTree({
   const totals = treeTotals(root);
   const reduced = usePrefersReducedMotion();
   const [active, setActive] = useState<TreeAgent | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const live = `${totals.agents} agents${totals.running ? ` ${totals.running} running` : ''}${totals.waiting ? ` ${totals.waiting} needs you` : ''}${totals.failed ? ` ${totals.failed} failed` : ''} ${formatCost(totals.cost, formatCostProp)}`;
   const format = (amount: number) => formatCost(amount, formatCostProp);
   const treeRef = useRef<HTMLDivElement>(null);
@@ -364,19 +369,21 @@ export function AgentTree({
       <div ref={treeRef} role="tree" aria-label={title} className="relative overflow-x-auto">
         <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" data-connectors="measured">
           {links.map((link) => (
-            <path
-              key={link.key}
-              d={link.d}
-              fill="none"
-              stroke={link.muted ? '#cbd5e1' : '#64748b'}
-              strokeWidth="1.5"
-              pathLength={1}
-              strokeDasharray={1}
-              strokeDashoffset={reduced || !link.fresh ? 0 : 1}
-              data-draw={reduced || !link.fresh ? 'settled' : 'in'}
-              data-follow="frame"
-              className={reduced ? undefined : 'transition-[stroke-dashoffset,d] duration-500'}
-            />
+            <g key={link.key}>
+              <circle className="agent-tree-link" cx={link.d.split(' ')[1]} cy={link.d.split(' ')[2]} r="3" fill="currentColor" data-dot="parent" data-muted={link.muted ? 'true' : 'false'} />
+              <path
+                d={link.d}
+                fill="none"
+                className={cn('agent-tree-link', !reduced && 'transition-[stroke-dashoffset,d] duration-500')}
+                data-muted={link.muted ? 'true' : 'false'}
+                strokeWidth="1.5"
+                pathLength={1}
+                strokeDasharray={1}
+                strokeDashoffset={reduced || !link.fresh ? 0 : 1}
+                data-draw={reduced || !link.fresh ? 'settled' : 'in'}
+                data-follow="frame"
+              />
+            </g>
           ))}
         </svg>
         <AgentCard
@@ -386,10 +393,11 @@ export function AgentTree({
           format={format}
           collapsed={foldedSet}
           onToggle={toggle}
-          onSelect={onSelect}
+          onSelect={onSelect ? (agent) => { setSelectedId(agent.id); onSelect(agent); } : undefined}
           onOpenResolve={setActive}
           reduced={reduced}
           activeId={active?.id}
+          selectedId={selectedId}
         />
       </div>
       <Dialog open={!!active} onClose={() => setActive(null)} title={active?.name} initialFocus="[data-resolve-first]">

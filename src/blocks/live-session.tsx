@@ -65,16 +65,22 @@ export function LiveSession({
   const tabs = [{ id: '', name: 'Everyone' }, ...agents];
   const tabIndex = Math.max(0, tabs.findIndex((tab) => (tab.id || null) === focus));
   const root = useRef<HTMLElement>(null);
+  const side = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
+  const [sideHeight, setSideHeight] = useState(maxHeight);
   useEffect(() => {
     const node = root.current;
     if (!node) return;
-    const measure = () => setWide(node.getBoundingClientRect().width >= 860);
+    const measure = () => {
+      setWide(node.getBoundingClientRect().width >= 860);
+      if (side.current) setSideHeight(Math.max(240, Math.round(side.current.getBoundingClientRect().height)));
+    };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(node);
+    if (side.current) observer?.observe(side.current);
     return () => observer?.disconnect();
-  }, []);
+  }, [maxHeight]);
 
   return (
     <section ref={root} aria-label={task} className={cn('grid gap-4 dark:text-slate-100', wide && 'grid-cols-[1fr_280px]', className)} onKeyDown={(event) => {
@@ -116,7 +122,7 @@ export function LiveSession({
           })}
         </div>
         <div id="session-panel" role="tabpanel" aria-labelledby={`session-tab-${focus || 'everyone'}`} className="space-y-3">
-          <CollaborationStream agents={agents} messages={messages} focusAgent={focus} live={live} maxHeight={maxHeight} logos={logos} />
+          <CollaborationStream agents={agents} messages={messages} focusAgent={focus} live={live} maxHeight={wide ? sideHeight : maxHeight} logos={logos} />
           <ChatComposer
             mentions={agents}
             onSend={(text) => {
@@ -126,7 +132,7 @@ export function LiveSession({
           />
         </div>
       </div>
-      <div className="min-w-0 space-y-3 overflow-hidden">
+      <div ref={side} className="min-w-0 space-y-3 overflow-hidden">
         <AgentSteering
           title="Plan"
           className="max-w-none"

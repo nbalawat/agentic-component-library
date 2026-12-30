@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { useContainerWidth } from '../../lib/container';
 import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
@@ -21,6 +22,9 @@ export type ContextWindowProps = {
 
 export function ContextWindow({ parts, limit = 1, title = 'Shared context', model, cells = 48, onCompact, onRemoveItem, warnAt = 0.8, className, children }: ContextWindowProps) {
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const tight = width > 0 && width < 310;
+  const columns = tight ? 8 : 12;
   const [rows, setRows] = useState(() => asRecords(parts).map((part) => ({
     id: text(part.id, text(part.name, 'Part')),
     name: text(part.label, text(part.name, 'Part')),
@@ -46,16 +50,16 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
   const [compacted, setCompacted] = useState(false);
   const [live, setLive] = useState(`${used.toLocaleString()} of ${limit.toLocaleString()} tokens used`);
   return (
-    <section aria-label={title} data-motion={reduced ? 'still' : 'sweep'} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section ref={ref} aria-label={title} data-motion={reduced ? 'still' : 'sweep'} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
-        {model ? <span className="text-xs text-slate-500">{model}</span> : null}
+        {model ? <span className="text-xs text-slate-500">{tight ? model.slice(0, 8) : model}</span> : null}
       </div>
       <p className="mt-1 text-sm dark:text-slate-100" aria-hidden>{hot ? `${hot}: ${rows.find((row) => row.name === hot)?.tokens.toLocaleString() ?? used.toLocaleString()}` : `${used.toLocaleString()} / ${limit.toLocaleString()} tokens · ${Math.round(share * 100)}%`}</p>
       <p className="sr-only">{used.toLocaleString()} of {limit.toLocaleString()} tokens used, {Math.round(share * 100)} percent</p>
-      <div className="mt-2 grid grid-cols-12 gap-1" aria-hidden>
+      <div className={cn('mt-2 grid gap-1', tight ? 'grid-cols-8' : 'grid-cols-12')} aria-hidden data-cells={columns}>
         {Array.from({ length: cells }, (_, index) => (
-          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100 dark:bg-slate-700', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30', compacting && !reduced && 'animate-pulse')} />
+          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100 dark:bg-slate-700', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30', compacting && !reduced && 'animate-pulse', !reduced && 'cell-sweep')} style={!reduced ? { animationDelay: `${index * 12}ms` } : undefined} data-sweep={reduced ? 'still' : 'in'} />
         ))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">
@@ -86,6 +90,7 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
         <button
           type="button"
           className="rounded-md border px-2 py-1 text-xs"
+          aria-label={compacting ? 'Compacting' : compacted ? 'Compacted' : 'Compact'}
           onClick={() => {
             const conversation = rows.find((row) => /conversation/i.test(row.name)) ?? rows[0];
             if (!conversation) return;
@@ -105,7 +110,7 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
             }
           }}
         >
-          {compacting ? 'Compacting…' : compacted ? 'Compacted' : 'Compact'}
+          {compacting ? 'Compacting…' : compacted ? 'Compacted' : tight ? '▣' : 'Compact'}
         </button>
       </div>
       <p className="sr-only" aria-live="polite">{live}</p>

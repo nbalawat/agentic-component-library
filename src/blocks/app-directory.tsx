@@ -33,15 +33,21 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
   const [busy, setBusy] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const root = useRef<HTMLDivElement>(null);
-  const [wide, setWide] = useState(false);
+  const [width, setWidth] = useState(0);
+  const wide = width >= 820;
+  const columns = width >= 820 ? 3 : width >= 560 ? 2 : 1;
   useEffect(() => {
     const node = root.current;
     if (!node) return;
-    const update = () => setWide(node.getBoundingClientRect().width >= 820);
+    const update = () => setWidth(node.getBoundingClientRect().width);
     update();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     observer?.observe(node);
-    return () => observer?.disconnect();
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
   }, []);
   const categoriesWithBuiltins = [{ id: 'all', label: 'All apps' }, { id: 'essentials', label: 'Essentials' }, ...categories];
   const connect = (app: DirectoryApp) => {
@@ -83,12 +89,12 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
           {filterOpen ? (
             <div role="menu" aria-label="App filter" className="absolute z-10 mt-1 rounded-md border bg-white p-2 shadow dark:border-slate-700 dark:bg-slate-900" onKeyDown={(event) => { if (event.key === 'Escape') setFilterOpen(false); }}>
               <label className="flex items-center gap-2 text-sm" role="menuitemradio" aria-checked={!connectedOnly}>
-                <input type="radio" name="app-filter" checked={!connectedOnly} onChange={() => setConnectedOnly(false)} onKeyDown={(event) => { if (event.key === 'Escape') setFilterOpen(false); }} />
+                <input type="radio" name="app-filter" checked={!connectedOnly} onChange={() => { setConnectedOnly(false); setFilterOpen(false); }} onKeyDown={(event) => { if (event.key === 'Escape') setFilterOpen(false); }} />
                 <span aria-hidden>▣</span>
                 All apps
               </label>
               <label className="flex items-center gap-2 text-sm" role="menuitemradio" aria-checked={connectedOnly}>
-                <input type="radio" name="app-filter" checked={connectedOnly} onChange={() => setConnectedOnly(true)} onKeyDown={(event) => { if (event.key === 'Escape') setFilterOpen(false); }} />
+                <input type="radio" name="app-filter" checked={connectedOnly} onChange={() => { setConnectedOnly(true); setFilterOpen(false); }} onKeyDown={(event) => { if (event.key === 'Escape') setFilterOpen(false); }} />
                 <span aria-hidden>✓</span>
                 Connected
               </label>
@@ -96,7 +102,7 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
           ) : null}
         </div>
       </div>
-      <div className="mt-3 flex flex-col gap-3 @min-[820px]:flex-row">
+      <div className={cn('mt-3 flex flex-col gap-3', wide && 'flex-row')}>
         {wide ? <nav aria-label="Categories" className="w-44 shrink-0">
           {categoriesWithBuiltins.map((item) => (
             <button
@@ -127,18 +133,22 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
           </div>}
           <p aria-live="polite" className="mt-3 text-sm text-slate-500">{apps.filter((app) => app.connected).length} connected · {shown.length} apps</p>
           {shown.length ? (
-            <div className="mt-3 grid gap-3 @min-[560px]:grid-cols-2 @min-[820px]:grid-cols-3">
+            <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
               {shown.map((app) => (
                 <Card key={app.id} className={cn('group p-3 shadow-sm', !reduced && 'transition-opacity')}>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-medium">{app.name}</h3>
-                    {app.connected ? <Badge tone="success">Connected</Badge> : null}
+                    {app.connected ? (
+                      <span className="relative">
+                        <Badge tone="success">Connected</Badge>
+                      </span>
+                    ) : null}
                   </div>
                   {app.vendor ? <p className="mt-1 text-xs text-slate-500">By {app.vendor}</p> : null}
                   <p className="mt-1 text-xs text-slate-500">{app.description}</p>
                   {app.connected ? (
                     <Button
-                      className="mt-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 motion-reduce:opacity-100"
+                      className="mt-3"
                       size="sm"
                       variant="secondary"
                       loading={busy === app.id}

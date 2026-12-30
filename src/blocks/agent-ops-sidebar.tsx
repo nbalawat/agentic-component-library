@@ -97,7 +97,7 @@ export function AgentOpsSidebar({
               className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm dark:text-slate-100', current === item.id && 'bg-slate-100 dark:bg-slate-800')}
               onClick={() => onSelect?.(item.id)}
             >
-              {item.agent ? <PixelMark /> : <span className="h-4 w-4 rounded bg-slate-200" aria-hidden />}
+              {item.agent ? <PixelMark /> : <span className="grid h-4 w-4 place-items-center rounded bg-slate-200 text-[9px] dark:bg-slate-700" aria-hidden>{item.label.slice(0, 1)}</span>}
               {folded ? null : <span className="flex-1 truncate text-left">{item.label}</span>}
               {!folded && item.meta ? <span className="text-xs text-slate-500">{item.meta}</span> : null}
               {!folded && item.badge ? <Badge>{item.badge}</Badge> : null}
@@ -169,7 +169,7 @@ export function AgentOpsSidebar({
           <div
             role="img"
             tabIndex={0}
-            aria-label={`${total} runs in the last 24 hours${retries.size ? `, retries in ${retries.size} hours` : ''}`}
+            aria-label={`${total} runs in the last 24 hours${retries.size ? `, retries in ${retries.size} ${retries.size === 1 ? 'hour' : 'hours'}` : ''}`}
             className="flex h-12 items-end gap-0.5 rtl:flex-row-reverse"
             onKeyDown={(event) => {
               if (!hours.length) return;

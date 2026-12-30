@@ -281,8 +281,9 @@ export function BlocksGallery() {
               onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false); }}
               onSubmit={(event) => {
                 event.preventDefault();
-                const match = [...BLOCKS.map((block) => ({ id: block.slug, label: block.name, kind: 'block' as const })), ...agents.map((agent) => ({ id: agent.id, label: agent.name, kind: 'agent' as const }))].find((item) => item.label.toLowerCase().includes(search.trim().toLowerCase()));
+                const match = [...agents.map((agent) => ({ id: agent.id, label: agent.name, kind: 'agent' as const })), { id: 'qualifier', label: 'Lead qualifier', kind: 'agent' as const }, { id: 'invoices', label: 'Invoice logger', kind: 'agent' as const }, ...BLOCKS.map((block) => ({ id: block.slug, label: block.name, kind: 'block' as const }))].find((item) => item.label.toLowerCase().includes(search.trim().toLowerCase()));
                 if (match?.kind === 'block') setSlug(match.id as (typeof BLOCKS)[number]['slug']);
+                if (match?.kind === 'agent' && (match.id === 'qualifier' || match.id === 'invoices')) setSlug('agent-ops-sidebar');
                 setNotice(match ? `Opened ${match.label}` : search.trim() ? `No match for “${search.trim()}”` : 'Type an agent or block to open');
                 setSearchOpen(false);
               }}
@@ -292,7 +293,7 @@ export function BlocksGallery() {
                 <input autoFocus aria-label="Find an agent" placeholder="Search agents and blocks" className="mt-1 h-9 w-full rounded-md border px-3" value={search} onChange={(event) => setSearch(event.target.value)} />
               </label>
               <ul className="mt-2 space-y-1" aria-label="Matches">
-                {[...BLOCKS.map((block) => block.name), ...agents.map((agent) => agent.name)].filter((label) => label.toLowerCase().includes(search.trim().toLowerCase())).slice(0, 6).map((label) => (
+                {[...agents.map((agent) => agent.name), 'Lead qualifier', 'Invoice logger', ...BLOCKS.map((block) => block.name)].filter((label, index, all) => all.indexOf(label) === index && (!search.trim() || label.toLowerCase().includes(search.trim().toLowerCase()))).slice(0, 8).map((label) => (
                   <li key={label}><button type="button" className="w-full rounded px-2 py-1 text-left text-sm hover:bg-slate-50" onClick={() => { setSearch(label); }}>{label}</button></li>
                 ))}
               </ul>

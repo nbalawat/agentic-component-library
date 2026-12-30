@@ -62,7 +62,45 @@ export function LibraryGallery() {
           {slug === 'agent-plan' ? <AgentPlan title="Plan" defaultSteps={[{ id: '1', title: 'Draft the memo' }]} onRun={() => undefined} /> : null}
           {slug === 'agent-steering' ? <AgentSteering title="Run" steps={[{ id: '1', title: 'Draft', status: 'active' }]} queue={[]} onQueue={() => undefined} /> : null}
           {slug === 'delegate-board' ? <DelegateBoard agents={[{ id: 'a', name: 'Writer' }]} tasks={[{ id: 't', title: 'Write notes', estimate: 12 }]} onAssign={() => undefined} /> : null}
-          {!HAND.has(slug) && Comp ? (
+          {!HAND.has(slug) && Comp != null && slug === 'data-table' ? (
+            <Comp
+              title="Design Stack"
+              columns={[
+                { key: 'tool', label: 'Tool', type: 'title' },
+                { key: 'category', label: 'Category', type: 'tag' },
+                { key: 'website', label: 'Website', type: 'link' },
+                { key: 'renews', label: 'Renews' },
+              ]}
+              rows={[
+                { id: 'figma', tool: 'Figma', category: 'Design', website: 'figma.com', renews: 'Mar 12, 2026' },
+                { id: 'linear', tool: 'Linear', category: 'Issue tracking', website: 'linear.app', renews: 'Jan 4, 2026' },
+                { id: 'vercel', tool: 'Vercel', category: 'Hosting', website: 'vercel.com', renews: 'Aug 21, 2026' },
+              ]}
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'filter-menu' ? (
+            <Comp
+              title="Filters"
+              groups={[
+                { id: 'stage', label: 'Stage', options: [{ id: 'lead', label: 'New lead' }, { id: 'qualified', label: 'Qualified' }, { id: 'proposal', label: 'Proposal sent' }, { id: 'negotiation', label: 'Negotiation' }] },
+                { id: 'deal', label: 'Deal', chipPrefix: 'Deal', options: [{ id: '5-20', label: '$5k–20k' }] },
+                { id: 'region', label: 'Region', options: [{ id: 'dach', label: 'DACH' }] },
+              ]}
+              defaultOpen={['stage']}
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'pagination' ? (
+            <Comp page={1} total={1284} pageSize={25} pageSizes={[25, 50, 100]} onPageChange={() => undefined} />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'decision-inbox' ? (
+            <Comp
+              decisions={[
+                { id: 'onboarding', title: 'Roll out the new onboarding to everyone?', detail: 'Test won with +8% activation · 2 weeks of data', primary: 'Roll out', secondary: 'Keep testing' },
+                { id: 'figma', title: 'Renew Figma for the design team?', detail: '12 seats · $1,800 per year · renews in 5 days', primary: 'Renew', secondary: 'Change seats', collapsed: true },
+              ]}
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && !['data-table', 'filter-menu', 'pagination', 'decision-inbox'].includes(slug) ? (
             <Comp
               title={current.name}
               name={current.name}

@@ -33,7 +33,7 @@ function Guard({
 }: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; children: ReactNode }) {
   if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenLoading /></ScreenFrame>;
   if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen} workTitle={workTitle}>{children}</ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen ?? (Boolean(work) || title.startsWith('App Shell'))} workTitle={workTitle}>{children}</ScreenFrame>;
 }
 
 const SIGNAL_LABEL: Record<string, string> = {
@@ -138,12 +138,25 @@ export function AccountsDatabaseScreen({
       }
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">The companies a research agent tracks</p>
+        <label className="text-sm">
+          <span className="sr-only">Company</span>
+          <select
+            aria-label="Company"
+            className="h-8 rounded-md border px-2 text-sm"
+            value={String(active)}
+            onChange={(event) => {
+              const next = pageRows[Number(event.target.value)];
+              if (next) openAccount(next);
+            }}
+          >
+            {pageRows.map((row, index) => <option key={`${row.id}-${index}`} value={String(index)}>{row.name || 'Untitled'}</option>)}
+          </select>
+        </label>
         <FilterMenu
           title="Filter"
           groups={[{ id: 'signal', title: 'Signal', options: Object.entries(SIGNAL_LABEL).map(([id, title]) => ({ id, title })) }]}
           value={filters}
-          onChange={(next) => { setFilters(next); setPage(1); setActive(0); }}
+          onChange={(next) => { setFilters(Array.isArray(next) ? next : Object.values(next).flat()); setPage(1); setActive(0); }}
         />
       </div>
       {base.loading ? null : (
@@ -154,8 +167,8 @@ export function AccountsDatabaseScreen({
           <tr className="text-xs uppercase tracking-wide text-slate-500">
             <th className="px-4 py-3">#</th>
             <th className="px-4 py-3" aria-sort={sort.key === 'name' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('name')}>Company</button></th>
-            <th className="px-4 py-3">Signal</th>
-            <th className="px-3 py-3" aria-sort={sort.key === 'people' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('people')}>People</button></th>
+            <th className={cn('px-4 py-3', opened && 'hidden')}>Signal</th>
+            <th className={cn('px-3 py-3', opened && 'hidden')} aria-sort={sort.key === 'people' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('people')}>People</button></th>
             <th className={cn('px-3 py-3', opened ? 'hidden' : 'hidden md:table-cell')} aria-sort={sort.key === 'found' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('found')}>Found</button></th>
             <th className="px-3 py-3" aria-sort={sort.key === 'fit' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('fit')}>Fit</button></th>
           </tr>
@@ -201,8 +214,8 @@ export function AccountsDatabaseScreen({
                     </span>
                   </button>
                 </td>
-                <td className="px-3 py-3"><span className={cn('rounded-full px-2 py-0.5 text-xs', SIGNAL_TONE[signal] ?? 'bg-slate-100 text-slate-600')}>{label}</span></td>
-                <td className="whitespace-nowrap px-3 py-3">{account.people != null ? <>{account.people.toLocaleString()} <span className="text-xs text-slate-500">{account.growth != null ? `${account.growth > 0 ? '+' : ''}${account.growth}%${opened ? '' : ' in 90 days'}` : '–'}</span></> : '–'}</td>
+                <td className={cn('px-2 py-3', opened && 'hidden')}><span className={cn('rounded-full px-2 py-0.5 text-xs', SIGNAL_TONE[signal] ?? 'bg-slate-100 text-slate-600')}>{label}</span></td>
+                <td className={cn('whitespace-nowrap px-3 py-3', opened && 'hidden')}>{account.people != null ? <>{account.people.toLocaleString()} <span className="text-xs text-slate-500">{account.growth != null ? `${account.growth > 0 ? '+' : ''}${account.growth}%${opened ? '' : ' in 90 days'}` : '–'}</span></> : '–'}</td>
                 <td className={cn('whitespace-nowrap px-3 py-3 text-slate-500', opened ? 'hidden' : 'hidden md:table-cell')}>{foundLabel(account.hoursSinceFound)}</td>
                 <td className="px-3 py-3"><FitRing fit={account.fit} /></td>
               </tr>
@@ -212,7 +225,7 @@ export function AccountsDatabaseScreen({
       </table>
       </div>
       )}
-      <Pagination page={page} pageCount={pageCount} total={sorted.length} pageSize={pageSize} onPageChange={setPage} />
+      <Pagination aria-label="Pages" page={page} pageCount={pageCount} total={sorted.length} pageSize={pageSize} pageSizes={[12, 25, 50]} onPageChange={setPage} />
       <p className="mt-1 text-xs text-slate-500">Page {page} of {pageCount}</p>
       {opened ? null : (
         <div className="mt-3 text-sm text-slate-500">
@@ -226,7 +239,6 @@ export function AccountsDatabaseScreen({
 
 
 function ShellPreview({ variant, title, ...base }: ScreenBaseProps & { variant: ShellVariant; title: string }) {
-  const [tool, setTool] = useState('Recent runs');
   const [query, setQuery] = useState('');
   const runs = [
     { id: 'r1', name: 'Board prep', status: 'Running' },
@@ -238,24 +250,16 @@ function ShellPreview({ variant, title, ...base }: ScreenBaseProps & { variant: 
       title={title}
       emptyTitle="Empty workspace"
       variant={variant}
+      workspace="affectui"
+      nav={['New chat', 'Folders', 'Integrations']}
+      defaultWorkOpen
+      workTitle="New tab"
       {...base}
-      work={
-        <div className="space-y-2 text-sm">
-          <h2 className="font-semibold">{tool}</h2>
-          {tool === 'Browser' ? <p>docs.acme.example/pricing · last opened 2 min ago</p> : null}
-          {tool === 'Sources' ? <ul className="space-y-1"><li>Competitor A pricing</li><li>Competitor B pricing</li><li>Public 10-K</li></ul> : null}
-          {tool === 'Recent runs' ? <p>Board prep is running. Writer is waiting on you.</p> : null}
-          {tool === 'Notes' ? <textarea aria-label="Workspace notes" className="min-h-20 w-full rounded-md border p-2" defaultValue="Ask Priya before publishing." /> : null}
-        </div>
-      }
+      work={undefined}
     >
-      <div className="mb-3 flex flex-wrap gap-2">
-        {['Recent runs', 'Browser', 'Sources', 'Notes'].map((item) => (
-          <Button key={item} size="sm" variant={tool === item ? 'primary' : 'secondary'} onClick={() => setTool(item)}>{item}</Button>
-        ))}
-      </div>
+      <p className="mb-2 text-sm text-slate-500">Your page goes here</p>
+      <p className="mb-3 text-sm text-slate-500">The shell brings both sidebars and the scroll container – put any screen inside.</p>
       <input aria-label="Search runs" className="mb-3 h-9 w-full rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <p className="mb-3 text-sm text-slate-500">Your page goes here</p>
       <DataTable title="Recent runs" columns={[{ key: 'name', label: 'Name' }, { key: 'status', label: 'Status' }]} rows={runs} />
     </Guard>
   );

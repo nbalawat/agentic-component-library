@@ -162,6 +162,6 @@ describe('composed screen flows', () => {
     spend.unmount();
     render(<AppShellInsetScreen />);
     expect(screen.getByRole('heading', { name: 'App Shell Inset' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Chat' }));
+    await user.click(screen.getByRole('button', { name: 'New chat' }));
   });
 });

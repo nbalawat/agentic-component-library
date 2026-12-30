@@ -35,22 +35,32 @@ function Guard({
   actions,
   children,
   defaultWorkOpen,
-}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; defaultWorkOpen?: boolean; children: ReactNode }) {
-  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className}><ScreenLoading /></ScreenFrame>;
-  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} active="Agents" work={work} actions={actions} defaultWorkOpen={defaultWorkOpen}>{children}</ScreenFrame>;
+  nav,
+  active = 'Agents',
+  workTitle,
+}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; defaultWorkOpen?: boolean; nav?: string[]; active?: string; workTitle?: string; children: ReactNode }) {
+  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active}><ScreenLoading /></ScreenFrame>;
+  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active} work={work} workTitle={workTitle} actions={actions} defaultWorkOpen={defaultWorkOpen}>{children}</ScreenFrame>;
 }
+
+const ACTIVITY_NAV = ['Thread', 'Inbox 5', 'Tasks', 'Memory', 'Workspace', 'Schedules', 'Activity', 'Usage', 'Permissions', 'Settings'];
+const INBOX_NAV = ['Thread', 'Inbox 5', 'Tasks', 'Memory', 'Workspace', 'Settings'];
 
 export function AgentActivityScreen({
   items = activityItems,
   onUndo,
+  onOpenTask,
+  onSelect,
+  defaultSelected = 'a1',
   ...base
-}: ScreenBaseProps & { items?: ActivityItem[]; onUndo?: (item: ActivityItem) => void }) {
+}: ScreenBaseProps & { items?: ActivityItem[]; onUndo?: (item: ActivityItem) => void; onOpenTask?: (task: string) => void; onSelect?: (id: string) => void; defaultSelected?: string | null }) {
   const [rows, setRows] = useState(items);
   const [filter, setFilter] = useState<'all' | 'auto' | 'approved' | 'undone'>('all');
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
-  const [opened, setOpened] = useState<ActivityItem | null>(items[0] ?? null);
+  const [opened, setOpened] = useState<ActivityItem | null>(items.find((item) => item.id === defaultSelected) ?? items[0] ?? null);
+  const [live, setLive] = useState('');
   const visible = rows.filter((item) => {
     const matchesFilter = filter === 'all' || (filter === 'undone' ? item.undone : item.by === filter);
     const matchesQuery = !query || item.text.toLowerCase().includes(query.toLowerCase());
@@ -59,6 +69,8 @@ export function AgentActivityScreen({
   const filters = ['all', 'auto', 'approved', 'undone'] as const;
   const undo = (item: ActivityItem) => {
     setRows((current) => current.map((row) => (row.id === item.id ? { ...row, undone: true } : row)));
+    setOpened((current) => (current?.id === item.id ? { ...current, undone: true } : current));
+    setLive(`Undone: ${item.text}`);
     onUndo?.(item);
   };
   useEffect(() => {
@@ -82,26 +94,55 @@ export function AgentActivityScreen({
     <Guard
       title="Activity"
       emptyTitle="Nothing yet"
+      nav={ACTIVITY_NAV}
+      active="Activity"
+      workTitle={selected?.text}
+      defaultWorkOpen
       {...base}
+      empty={false}
       work={
         selected ? (
           <div className="space-y-3 text-sm">
             <h2 className="font-semibold">{selected.text}</h2>
-            <p className="text-slate-500">{selected.app} · {selected.at}</p>
-            {selected.task ? <p>Task · {selected.task}</p> : null}
+            <p className="text-slate-500">{selected.app} · alex@fieldwork.co</p>
+            <p>When · Today {selected.at}</p>
+            {selected.task ? (
+              <p>
+                Task · {selected.task}{' '}
+                <button type="button" className="text-blue-700" onClick={() => { if (onOpenTask) onOpenTask(selected.task!); else base.onNavigate?.('Tasks'); }}>Open task</button>
+              </p>
+            ) : null}
+            {selected.cost ? <p>Cost {selected.cost}</p> : null}
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">What happened</h3>
+              {selected.preview ? <p className="mt-1">{selected.preview}</p> : <p className="mt-1">{selected.text}</p>}
+            </section>
             <section>
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Why it could</h3>
-              <p className="mt-1">{selected.by === 'auto' ? 'On its own, under the Permissions rule for this app.' : 'You approved it before it ran.'}</p>
+              <p className="mt-1">{selected.by === 'auto' ? `On its own${selected.rule ? ` · ${selected.rule}` : ', under the Permissions rule for this app.'}` : 'You approved it before it ran.'}</p>
+              <button type="button" className="mt-1 text-blue-700" onClick={() => base.onNavigate?.('Permissions')}>Permissions</button>
             </section>
-            {selected.preview ? <p>{selected.preview}</p> : null}
-            {selected.cost ? <p className="text-slate-500">Cost {selected.cost}</p> : null}
-            {selected.final ? <p>Final: {selected.final}</p> : selected.undone ? <p>Undone</p> : <Button size="sm" variant="secondary" aria-label={`Undo ${selected.text}`} onClick={() => undo(selected)}>Undo</Button>}
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Taking it back</h3>
+              {selected.final ? <p className="mt-1">Final: {selected.final}</p> : selected.undone ? <p className="mt-1">Undone</p> : <p className="mt-1">Possible while the step can still be recalled.</p>}
+            </section>
+            {selected.final || selected.undone ? null : <Button size="sm" variant="secondary" aria-label={`Undo ${selected.text}`} onClick={() => undo(selected)}>Undo</Button>}
           </div>
         ) : (
           <p className="text-sm text-slate-500">Open a step to see what happened.</p>
         )
       }
     >
+      <>
+      {base.empty ? (
+        <div className="rounded-2xl border bg-white p-6 text-sm">
+          <h2 className="font-semibold">Nothing yet</h2>
+          <p className="mt-2 text-slate-500">Steps show up here after the agent acts in your apps.</p>
+          <Button className="mt-3" size="sm" onClick={() => base.onNavigate?.('Permissions')}>Set permissions</Button>
+        </div>
+      ) : null}
+      {base.empty ? null : (
+      <>
       <label className="mb-3 grid gap-1 text-sm">
         Search activity
         <input
@@ -129,12 +170,12 @@ export function AgentActivityScreen({
         }}
       >
         {([
-          ['all', 'All'],
-          ['auto', 'On its own'],
-          ['approved', 'You approved'],
-          ['undone', 'Undone'],
-        ] as const).map(([value, label]) => (
-          <Button key={value} size="sm" variant={filter === value ? 'primary' : 'secondary'} onClick={() => setFilter(value)}>{label}</Button>
+          ['all', 'All', rows.length],
+          ['auto', 'On its own', rows.filter((item) => item.by === 'auto').length],
+          ['approved', 'You approved', rows.filter((item) => item.by === 'approved').length],
+          ['undone', 'Undone', rows.filter((item) => item.undone).length],
+        ] as const).map(([value, label, count]) => (
+          <Button key={value} size="sm" variant={filter === value ? 'primary' : 'secondary'} onClick={() => setFilter(value)}>{label} {count}</Button>
         ))}
       </div>
       <div
@@ -171,6 +212,7 @@ export function AgentActivityScreen({
                       onClick={() => {
                         setIndex(itemIndex);
                         setOpened(item);
+                        onSelect?.(item.id);
                       }}
                     >
                       <Avatar name={item.app} size={24} />
@@ -189,7 +231,10 @@ export function AgentActivityScreen({
           </section>
         ))}
       </div>
-      <p className="sr-only" aria-live="polite">{rows.find((item) => item.undone) ? `Undone: ${rows.find((item) => item.undone)?.text}` : ''}</p>
+      <p className="sr-only" aria-live="polite">{live}</p>
+      </>
+      )}
+      </>
     </Guard>
   );
 }
@@ -783,11 +828,15 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
   const [later, setLater] = useState<string[]>([]);
   const openItems = questions.filter((item) => !done.includes(item.id));
   const current = openItems[Math.min(index, Math.max(0, openItems.length - 1))];
+  const [picked, setPicked] = useState<string | null>(null);
+  const [live, setLive] = useState('');
   const send = (id?: string) => {
     const target = id ?? current?.id;
     if (!target) return;
     setDone((items) => (items.includes(target) ? items : [...items, target]));
     setIndex((value) => Math.min(value, Math.max(0, openItems.length - 2)));
+    setPicked(null);
+    setLive(`Sent. ${Math.max(0, openItems.length - 1)} left.`);
   };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -800,6 +849,10 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
       if (event.key === 'l' && current) {
         setLater((items) => [...items, current.id]);
         setIndex((value) => value + 1);
+        setLive(`Later. Next: ${openItems[index + 1]?.title ?? 'none'}`);
+      }
+      if (['1', '2', '3'].includes(event.key) && current?.options[Number(event.key) - 1]) {
+        setPicked(current.options[Number(event.key) - 1].name);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -809,6 +862,9 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
     <Guard
       title="Inbox"
       emptyTitle="Inbox zero"
+      nav={INBOX_NAV}
+      active="Inbox 5"
+      workTitle={current?.task}
       defaultWorkOpen
       {...base}
       work={
@@ -843,27 +899,45 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
         </ul>
       ) : current ? (
         <div className="grid gap-4">
-          <ul className="space-y-1">
+          <div className="space-y-1" role="listbox" aria-label="Inbox items">
             {openItems.map((item, itemIndex) => (
-              <li key={item.id}>
-                <button type="button" className={cn('w-full rounded-lg px-2 py-2 text-left text-sm', itemIndex === Math.min(index, openItems.length - 1) && 'bg-blue-50')} onClick={() => setIndex(itemIndex)}>
-                  <span className="block">{item.title}</span>
-                  <span className="block text-xs text-slate-500">{item.task} · {item.age}</span>
-                </button>
-              </li>
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={itemIndex === Math.min(index, openItems.length - 1)}
+                tabIndex={itemIndex === Math.min(index, openItems.length - 1) ? 0 : -1}
+                aria-label={`${item.kind} ${item.title} ${item.task} ${item.age}`}
+                className={cn('w-full rounded-lg px-2 py-2 text-left text-sm', itemIndex === Math.min(index, openItems.length - 1) && 'bg-blue-50')}
+                onClick={() => setIndex(itemIndex)}
+              >
+                <span className="block">{item.title}</span>
+                <span className="block text-xs text-slate-500">{item.task} · {item.age}</span>
+              </button>
             ))}
-          </ul>
+          </div>
           <div className="space-y-3">
             <p className="text-xs text-slate-500">{current.task} · {current.age} ago</p>
             <p className="text-sm font-medium">{current.title}</p>
             <p className="text-sm text-slate-600">{current.body}</p>
-            <div className="space-y-2">
+            <div className="space-y-2" role="radiogroup" aria-label="Options">
               {current.options.map((option, optionIndex) => (
-                <button key={option.name} type="button" className="w-full rounded-xl border px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => send(current.id)}>
+                <button
+                  key={option.name}
+                  type="button"
+                  role="radio"
+                  aria-checked={picked === option.name}
+                  className={cn('w-full rounded-xl border px-3 py-2 text-left text-sm hover:bg-slate-50', picked === option.name && 'border-blue-400 bg-blue-50')}
+                  onClick={() => setPicked(option.name)}
+                >
                   <span className="font-medium">{optionIndex + 1}. {option.name}</span>
                   <span className="mt-0.5 block text-xs text-slate-500">{option.note}</span>
-                  <span className="mt-1 block text-xs text-emerald-700">{option.pros.map((item) => `+ ${item}`).join(' · ')}</span>
-                  <span className="mt-0.5 block text-xs text-red-700">{option.cons.map((item) => `– ${item}`).join(' · ')}</span>
+                  {picked === option.name ? (
+                    <>
+                      <span className="mt-1 block text-xs text-emerald-700">{option.pros.map((item) => `+ ${item}`).join(' · ')}</span>
+                      <span className="mt-0.5 block text-xs text-red-700">{option.cons.map((item) => `– ${item}`).join(' · ')}</span>
+                    </>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -873,7 +947,8 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
             </div>
           </div>
         </div>
-      ) : <ScreenEmpty title="Nothing in your inbox yet" description="Go to Thread when a question arrives." />}
+      ) : <ScreenEmpty title="You're all caught up" description="Go to Thread when a question arrives." />}
+      <p className="sr-only" aria-live="polite">{live}</p>
     </Guard>
   );
 }

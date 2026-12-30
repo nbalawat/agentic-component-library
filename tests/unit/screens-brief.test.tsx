@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_CATALOG } from '../../src/screens/catalog';
 import { SCREEN_VIEWS } from '../../src/screens/registry';
 import { AccountsDatabaseScreen } from '../../src/screens/workspace-screens';
-import { AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
+import { AgentActivityScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
 import { AgentRunHandoffsScreen } from '../../src/screens/run-screens';
 import { AIChatWorkflowBuilderScreen } from '../../src/screens/chat-screens';
 import { FlowBuilder } from '../../src/components/library/flow-builder';
@@ -58,10 +58,10 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'prompt-explorer': ['Prompt explorer'],
   'brand-regions': ['Brand Visibility'],
   analytics: ['Online store', 'Marketplace'],
-  'app-shell-flat': ['Your page goes here', 'Search…'],
-  'app-shell-floating': ['Your page goes here', 'Search…'],
-  'app-shell': ['Your page goes here', 'Search…'],
-  'app-shell-island': ['Your page goes here', 'Search…'],
+  'app-shell-flat': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
+  'app-shell-floating': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
+  'app-shell': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
+  'app-shell-island': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
   crm: ['Companies', 'Renewals'],
   evals: ['Support reply', 'Ticket triage'],
   folder: ['Folders'],
@@ -165,11 +165,56 @@ describe('Accounts / Database brief', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Untitled')).toBeInTheDocument();
+    expect(screen.getAllByText('Untitled').length).toBeGreaterThan(0);
     expect(screen.getByText('Unknown')).toBeInTheDocument();
     expect(screen.getByText('Fit 100 of 100')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Bluepeak/ }));
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Activity brief', () => {
+  it('groups steps by day, filters with counts, and undoes from the panel', async () => {
+    const user = userEvent.setup();
+    const onUndo = vi.fn();
+    const onNavigate = vi.fn();
+    render(<AgentActivityScreen onUndo={onUndo} onNavigate={onNavigate} />);
+    expect(screen.getByRole('button', { name: 'Thread' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All 9' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'On its own 4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'You approved 5' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Today 6' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /12:58 Sent the weekly update to Priya Shah/ })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Undo Sent the weekly update to Priya Shah' })[0]);
+    expect(onUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }));
+    expect(screen.getByText('Undone: Sent the weekly update to Priya Shah')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Permissions' })[0]);
+    expect(onNavigate).toHaveBeenCalledWith('Permissions');
+  });
+
+  it('shows Nothing yet and Set permissions when empty', async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<AgentActivityScreen empty onNavigate={onNavigate} />);
+    expect(screen.getByRole('heading', { name: 'Nothing yet' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Set permissions' }));
+    expect(onNavigate).toHaveBeenCalledWith('Permissions');
+  });
+});
+
+describe('Agent / Inbox brief', () => {
+  it('lists five questions, picks an option, and sends to the next item', async () => {
+    const user = userEvent.setup();
+    render(<AgentInboxScreen />);
+    expect(screen.getByRole('listbox', { name: 'Inbox items' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Which queue should the ingest service use/ })).toBeInTheDocument();
+    expect(screen.getByText('Which empty state for the dashboard?')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /Kafka/ }));
+    expect(screen.getByRole('radio', { name: /Kafka/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/Replays any day after a bad deploy/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByText('Sent. 4 left.')).toBeInTheDocument();
+    expect(screen.getAllByText('Which empty state for the dashboard?').length).toBeGreaterThan(0);
   });
 });
 
@@ -233,7 +278,7 @@ describe('composed components screens mount', () => {
     render(
       <>
         <FilterMenu title="Filter" groups={[{ id: 'signal', title: 'Signal' }]} onChange={onChange} />
-        <Pagination page={1} total={1284} pageSize={25} onPageChange={onPageChange} />
+        <Pagination aria-label="Pages" page={1} total={1284} pageSize={25} pageSizes={[25, 50, 100]} onPageChange={onPageChange} />
       </>,
     );
     await user.click(screen.getByRole('button', { name: 'Filter' }));

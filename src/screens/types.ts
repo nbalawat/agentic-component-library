@@ -3,7 +3,7 @@ import type { TreeAgent } from '../lib/tree';
 import type { PlanStep } from '../components/agents/agent-plan';
 import type { LaneAgent, LaneTask } from '../components/agents/agent-lanes';
 
-export type ScreenUser = { name: string; avatar?: string };
+export type ScreenUser = { name: string; avatar?: string; email?: string };
 
 export type ScreenBaseProps = {
   workspace?: string;

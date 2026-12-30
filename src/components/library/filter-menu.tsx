@@ -5,18 +5,49 @@ import { asItems, itemId, itemTitle } from './product';
 
 export type FilterOption = { id: string; title?: string; label?: string; color?: string };
 export type FilterGroup = { id: string; title?: string; label?: string; options?: FilterOption[]; chipPrefix?: string };
+export type FilterValue = string[] | Record<string, string[]>;
 
 export type FilterMenuProps = {
   groups?: unknown[];
-  value?: string[];
-  defaultValue?: string[];
-  onChange?: (value: string[]) => void;
+  value?: FilterValue;
+  defaultValue?: FilterValue;
+  onChange?: (value: FilterValue) => void;
   defaultOpen?: string[];
   title?: string;
   hints?: boolean;
   className?: string;
   children?: React.ReactNode;
 };
+
+const SAMPLE_GROUPS: FilterGroup[] = [
+  {
+    id: 'stage',
+    label: 'Stage',
+    options: [
+      { id: 'lead', label: 'New lead', color: 'blue' },
+      { id: 'qualified', label: 'Qualified', color: 'green' },
+      { id: 'proposal', label: 'Proposal sent', color: 'amber' },
+      { id: 'negotiation', label: 'Negotiation', color: 'violet' },
+    ],
+  },
+  {
+    id: 'deal',
+    label: 'Deal',
+    chipPrefix: 'Deal',
+    options: [
+      { id: '5-20', label: '$5k–20k' },
+      { id: '20-50', label: '$20k–50k' },
+    ],
+  },
+  {
+    id: 'region',
+    label: 'Region',
+    options: [
+      { id: 'dach', label: 'DACH' },
+      { id: 'nordics', label: 'Nordics' },
+    ],
+  },
+];
 
 const SIGNALS = [
   { id: 'hiring', title: 'Hiring surge' },
@@ -27,7 +58,35 @@ const SIGNALS = [
   { id: 'leadership', title: 'New leadership' },
 ];
 
+const DOT: Record<string, string> = {
+  blue: 'bg-blue-500',
+  green: 'bg-emerald-500',
+  amber: 'bg-amber-500',
+  violet: 'bg-violet-500',
+  pink: 'bg-pink-500',
+  gray: 'bg-slate-400',
+};
+
 type Row = { kind: 'group' | 'option'; groupId: string; id: string; title: string };
+
+function isRecord(value: FilterValue | undefined): value is Record<string, string[]> {
+  return Boolean(value) && !Array.isArray(value);
+}
+
+function flatten(value: FilterValue | undefined): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  return Object.values(value).flat();
+}
+
+function toRecord(ids: string[], groups: { id: string; options: { id: string }[] }[]): Record<string, string[]> {
+  const next: Record<string, string[]> = {};
+  groups.forEach((group) => {
+    const picked = group.options.filter((option) => ids.includes(option.id)).map((option) => option.id);
+    if (picked.length) next[group.id] = picked;
+  });
+  return next;
+}
 
 export function FilterMenu({
   groups,
@@ -35,7 +94,7 @@ export function FilterMenu({
   defaultValue = [],
   onChange,
   defaultOpen,
-  title = 'Filter',
+  title = 'Filters',
   hints = true,
   className,
 }: FilterMenuProps) {
@@ -44,22 +103,34 @@ export function FilterMenu({
     return {
       id: itemId(group, index),
       title: String(group.label ?? itemTitle(group)),
+      chipPrefix: typeof group.chipPrefix === 'string' ? group.chipPrefix : undefined,
       options: nested.length
-        ? nested.map((item, optionIndex) => ({ id: itemId(item, optionIndex), title: String(item.label ?? itemTitle(item)) }))
-        : SIGNALS,
+        ? nested.map((item, optionIndex) => ({
+            id: itemId(item, optionIndex),
+            title: String(item.label ?? itemTitle(item)),
+            color: typeof item.color === 'string' ? item.color : undefined,
+          }))
+        : SIGNALS.map((item) => ({ ...item, color: undefined as string | undefined })),
     };
   });
-  const sections = parsed.length ? parsed : [{ id: 'signal', title: 'Signal', options: SIGNALS }];
-  const [internal, setInternal] = useState(defaultValue);
-  const selected = value ?? internal;
+  const sections = parsed.length ? parsed : SAMPLE_GROUPS.map((group) => ({
+    id: group.id,
+    title: String(group.label),
+    chipPrefix: group.chipPrefix,
+    options: (group.options ?? []).map((option) => ({ id: option.id, title: String(option.label), color: option.color })),
+  }));
+  const recordMode = isRecord(value) || isRecord(defaultValue);
+  const [internal, setInternal] = useState<string[]>(flatten(defaultValue));
+  const selected = value === undefined ? internal : flatten(value);
   const [menuOpen, setMenuOpen] = useState(false);
   const [open, setOpen] = useState<string[]>(defaultOpen ?? [sections[0]?.id ?? '']);
   const [cursor, setCursor] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const labels = useMemo(() => {
-    const map = new Map<string, string>();
-    sections.forEach((section) => section.options.forEach((option) => map.set(option.id, option.title)));
+    const map = new Map<string, { title: string; prefix?: string }>();
+    sections.forEach((section) => section.options.forEach((option) => map.set(option.id, { title: option.title, prefix: section.chipPrefix })));
     return map;
   }, [sections]);
   const rows = useMemo(() => {
@@ -73,13 +144,20 @@ export function FilterMenu({
     return next;
   }, [open, sections]);
 
-  const setSelected = (next: string[]) => {
-    if (value === undefined) setInternal(next);
-    onChange?.(next);
+  const emit = (ids: string[]) => {
+    if (value === undefined) setInternal(ids);
+    onChange?.(recordMode ? toRecord(ids, sections) : ids);
   };
 
-  const toggle = (id: string) => setSelected(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
-  const summary = selected.length ? `${title}: ${selected.map((id) => labels.get(id) ?? id).join(', ')}` : title;
+  const toggle = (id: string) => emit(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]);
+  const chipText = (id: string) => {
+    const item = labels.get(id);
+    if (!item) return id;
+    return item.prefix ? `${item.prefix}: ${item.title}` : item.title;
+  };
+  const summary = selected.length ? `${title}: ${selected.map(chipText).join(', ')}` : title;
+  const visibleChips = selected.slice(0, 3);
+  const extra = selected.length - visibleChips.length;
 
   const close = () => {
     setMenuOpen(false);
@@ -99,6 +177,7 @@ export function FilterMenu({
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
+    listRef.current?.focus();
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
@@ -115,21 +194,21 @@ export function FilterMenu({
   };
 
   return (
-    <div ref={rootRef} className={cn('relative inline-block text-sm', className)}>
+    <div ref={rootRef} className={cn('relative inline-block max-w-[400px] text-sm dark:text-slate-100', className)}>
       <Button
         size="sm"
         variant="secondary"
         aria-expanded={menuOpen}
         aria-haspopup="true"
         aria-controls={menuOpen ? listId : undefined}
-        onClick={() => setMenuOpen((value) => !value)}
+        onClick={() => setMenuOpen((current) => !current)}
       >
         {summary}
       </Button>
       {menuOpen ? (
         <section
           id={listId}
-          className="absolute right-0 z-20 mt-1 w-72 max-w-[min(400px,calc(100vw-2rem))] rounded-2xl border bg-white p-3 shadow-md dark:border-slate-700 dark:bg-slate-900"
+          className="absolute right-0 z-20 mt-1 w-[min(400px,calc(100vw-2rem))] rounded-2xl border bg-white p-3 shadow-md motion-reduce:transition-none dark:border-slate-700 dark:bg-slate-900"
           aria-label={title}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
@@ -167,23 +246,29 @@ export function FilterMenu({
           }}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">{summary}</h2>
-            <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear all</Button>
+            <h2 className="text-sm font-semibold">{title}</h2>
+            <Button size="sm" variant="ghost" onClick={() => emit([])}>Clear all</Button>
           </div>
           {selected.length ? (
-            <ul className="mb-2 flex flex-wrap gap-1" aria-label="Active filters">
-              {selected.slice(0, 3).map((id) => (
+            <ul className="mb-2 flex flex-nowrap gap-1 overflow-hidden" aria-label="Active filters">
+              {visibleChips.map((id) => (
                 <li key={id}>
-                  <button type="button" className="rounded-full border px-2 py-0.5 text-xs" aria-label={`Remove ${labels.get(id) ?? id}`} onClick={() => toggle(id)}>
-                    {labels.get(id) ?? id} ×
+                  <button type="button" className="rounded-full border px-2 py-0.5 text-xs" aria-label={`Remove ${chipText(id)}`} onClick={() => toggle(id)}>
+                    {chipText(id)} ×
                   </button>
                 </li>
               ))}
-              {selected.length > 3 ? <li className="text-xs text-slate-500">+{selected.length - 3}</li> : null}
+              {extra > 0 ? <li className="text-xs text-slate-500">+{extra}</li> : null}
             </ul>
           ) : null}
-          <p className="sr-only" aria-live="polite">{selected.length ? `Filters: ${selected.map((id) => labels.get(id) ?? id).join(', ')}` : 'No filters'}</p>
-          <div role="listbox" aria-label={`${title} options`} tabIndex={0} className="outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <p className="sr-only" aria-live="polite">{selected.length ? `Filters: ${selected.map(chipText).join(', ')}` : 'No filters'}</p>
+          <div
+            ref={listRef}
+            role="group"
+            aria-label={`${title} options`}
+            tabIndex={0}
+            className="outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
             {sections.map((section) => {
               const expanded = open.includes(section.id);
               const headerIndex = rows.findIndex((row) => row.kind === 'group' && row.groupId === section.id);
@@ -191,23 +276,37 @@ export function FilterMenu({
                 <div key={section.id} className="border-t py-2">
                   <button
                     type="button"
-                    className={cn('flex w-full items-center justify-between text-left text-sm font-medium', cursor === headerIndex && 'rounded-md bg-slate-50')}
+                    tabIndex={-1}
+                    className={cn('flex w-full items-center justify-between text-left text-sm font-medium', cursor === headerIndex && 'rounded-md bg-slate-50 dark:bg-slate-800')}
                     aria-expanded={expanded}
                     onClick={() => setOpen(expanded ? open.filter((id) => id !== section.id) : [...open, section.id])}
                   >
-                    {section.title}
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden className={cn('inline-block transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}>›</span>
+                      {section.title}
+                    </span>
                     <span className="text-xs text-slate-500">{section.options.filter((option) => selected.includes(option.id)).length || ''}</span>
                   </button>
                   {expanded ? (
                     <ul className="mt-1 space-y-1">
                       {section.options.map((option) => {
                         const optionIndex = rows.findIndex((row) => row.kind === 'option' && row.id === option.id);
+                        const checked = selected.includes(option.id);
                         return (
                           <li key={option.id}>
-                            <label className={cn('flex items-center gap-2 rounded-md px-1 py-1 text-sm hover:bg-slate-50', cursor === optionIndex && 'bg-slate-50')}>
-                              <input type="checkbox" role="checkbox" aria-checked={selected.includes(option.id)} checked={selected.includes(option.id)} onChange={() => toggle(option.id)} />
+                            <button
+                              type="button"
+                              role="checkbox"
+                              tabIndex={-1}
+                              aria-checked={checked}
+                              aria-label={option.title}
+                              className={cn('flex w-full items-center gap-2 rounded-md px-1 py-1 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800', cursor === optionIndex && 'bg-slate-50 dark:bg-slate-800')}
+                              onClick={() => toggle(option.id)}
+                            >
+                              <span aria-hidden className={cn('inline-flex h-4 w-4 items-center justify-center rounded border', checked && 'border-blue-600 bg-blue-600 text-white')}>{checked ? '✓' : ''}</span>
+                              {option.color ? <span aria-hidden className={cn('h-2 w-2 rounded-full', DOT[option.color] ?? 'bg-slate-400')} /> : null}
                               {option.title}
-                            </label>
+                            </button>
                           </li>
                         );
                       })}

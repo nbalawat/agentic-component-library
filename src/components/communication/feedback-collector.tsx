@@ -107,7 +107,7 @@ export function FeedbackCollector({
     setIsAnalyzing(true);
     try {
       const result = await onSentimentAnalysis(text);
-      setSentiment(result);
+      setSentiment({ value: result.sentiment, confidence: result.confidence });
       setFormData(prev => ({ ...prev, sentiment: result.sentiment }));
     } catch (error) {
       console.error('Sentiment analysis failed:', error);
@@ -237,7 +237,7 @@ export function FeedbackCollector({
           ⭐
         </button>
       ))}
-      {formData.rating > 0 && (
+      {(formData.rating ?? 0) > 0 && (
         <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">
           {formData.rating}/5 stars
         </span>

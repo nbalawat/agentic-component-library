@@ -10,8 +10,33 @@
   --agent-risk-low: 34 197 94;
   --agent-risk-med: 234 179 8;
   --agent-risk-high: 239 68 68;
+  --agent-link: 130 188 255;
   --radius: 8px;
 }
 html[data-theme="fraud"]  { --color-accent: 220 38 38; }
 html[data-theme="wealth"] { --color-accent: 16 185 129; }
 html[data-theme="lending"]{ --color-accent: 99 102 241; }
+html.dark, html[data-theme="dark"] {
+  --color-bg: 15 23 42;
+  --color-fg: 241 245 249;
+  --color-muted: 148 163 184;
+  color-scheme: dark;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -313,7 +313,7 @@ export function VoiceRecorder({
           size={size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : 'md'}
           variant={isRecording ? 'secondary' : 'ghost'}
           onClick={isRecording ? stopRecording : startRecording}
-          disabled={disabled || hasPermission === false}
+          disabled={disabled || hasPermission !== true}
           className={cn(
             sizeClasses[size].button,
             'rounded-full transition-all duration-200',

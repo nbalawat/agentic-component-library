@@ -150,8 +150,8 @@ export const WindowManager: React.FC<WindowManagerProps> = ({
           prevBounds: { x: window.x || 0, y: window.y || 0, width: window.width || 400, height: window.height || 300 },
           x: 0,
           y: 0,
-          width: window.parentElement?.clientWidth || window.width,
-          height: window.parentElement?.clientHeight || window.height
+          width: window.width,
+          height: window.height
         };
       }
     }));

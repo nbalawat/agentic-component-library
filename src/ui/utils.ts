@@ -1,4 +1,1 @@
-import { type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import clsx from 'clsx';
-export function cn(...c: ClassValue[]) { return twMerge(clsx(c)); }
+export { cn } from '../lib/cn';

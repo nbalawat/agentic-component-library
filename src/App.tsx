@@ -7,9 +7,11 @@ import ProcessWorkflowDemo from "./pages/process-workflow-demo";
 import ContentDisplayDemo from "./pages/content-display-demo";
 import CommunicationDemo from "./pages/communication-demo";
 import { LayoutNavigationDemo } from "./pages/layout-navigation-demo";
+import { LibraryGallery } from "./pages/library-gallery";
+import { ChatDemo, ControlRoomDemo, RunDemo } from "./pages/composition-demos";
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<"case" | "agent-state" | "data-viz" | "input-control" | "process-workflow" | "content-display" | "communication" | "layout-navigation">("layout-navigation");
+  const [currentView, setCurrentView] = useState<"library" | "run" | "chat" | "control" | "case" | "agent-state" | "data-viz" | "input-control" | "process-workflow" | "content-display" | "communication" | "layout-navigation">("library");
 
   return (
     <div className="min-h-screen">
@@ -23,6 +25,46 @@ export default function App() {
               </h1>
             </div>
             <div className="flex items-center space-x-4">
+              <button
+                onClick={() => setCurrentView("library")}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  currentView === "library"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Library
+              </button>
+              <button
+                onClick={() => setCurrentView("run")}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  currentView === "run"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Run demo
+              </button>
+              <button
+                onClick={() => setCurrentView("chat")}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  currentView === "chat"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Chat demo
+              </button>
+              <button
+                onClick={() => setCurrentView("control")}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  currentView === "control"
+                    ? "bg-blue-100 text-blue-700"
+                    : "text-gray-500 hover:text-gray-700"
+                }`}
+              >
+                Control room
+              </button>
               <button
                 onClick={() => setCurrentView("agent-state")}
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -109,6 +151,10 @@ export default function App() {
       </nav>
 
       {/* Content */}
+      {currentView === "library" && <LibraryGallery />}
+      {currentView === "run" && <RunDemo />}
+      {currentView === "chat" && <ChatDemo />}
+      {currentView === "control" && <ControlRoomDemo />}
       {currentView === "agent-state" && <AgentStateDemo />}
       {currentView === "data-viz" && <DataVizDemo />}
       {currentView === "input-control" && <InputControlDemo />}

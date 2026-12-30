@@ -6,7 +6,7 @@ export interface Notification {
   id: string;
   title: string;
   message: string;
-  type: 'info' | 'success' | 'warning' | 'error' | 'agent-action' | 'system';
+  type: 'info' | 'success' | 'warning' | 'error' | 'agent-action' | 'agent-update' | 'system';
   category?: 'message' | 'task' | 'alert' | 'update' | 'reminder';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   timestamp: string;
@@ -166,6 +166,7 @@ export function NotificationCenter({
       'warning': 'border-l-yellow-500 bg-yellow-50 dark:bg-yellow-900/20',
       'error': 'border-l-red-500 bg-red-50 dark:bg-red-900/20',
       'agent-action': 'border-l-purple-500 bg-purple-50 dark:bg-purple-900/20',
+      'agent-update': 'border-l-purple-500 bg-purple-50 dark:bg-purple-900/20',
       'system': 'border-l-gray-500 bg-gray-50 dark:bg-gray-900/20'
     }[type];
 

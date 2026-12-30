@@ -291,8 +291,8 @@ export function AlertBanner({
 // Compound component for managing multiple banners
 export interface AlertBannerStackProps {
   alerts: (AlertBannerProps & { id: string })[];
-  onDismiss?: (id: string) => void;
-  onAction?: (actionId: string, bannerId: string) => void;
+  onDismiss?: (id?: string) => void;
+  onAction?: (actionId: string, bannerId?: string) => void;
   maxVisible?: number;
   position?: 'top' | 'bottom';
   spacing?: 'sm' | 'md' | 'lg';

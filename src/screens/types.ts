@@ -58,8 +58,11 @@ export type OrchestrationAgent = {
   start?: number;
   end?: number;
   cost?: number;
+  tokens?: string;
+  duration?: string;
   ask?: string;
   error?: string;
+  retryOf?: string;
   tasks?: { id: string; title: string; status?: string }[];
   context?: string;
 };

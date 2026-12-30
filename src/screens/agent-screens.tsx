@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentLanes } from '../components/agents/agent-lanes';
 import { AgentOrgChart } from '../components/library/agent-org-chart';
 import { AgentRoadmap } from '../components/library/agent-roadmap';
-import { AutonomyDial } from '../components/library/autonomy-dial';
-import { InlineDiff } from '../components/library/inline-diff';
 import { ScheduledRuns } from '../components/library/scheduled-runs';
 import { StatCard } from '../components/library/stat-card';
 import { ToolCallCard } from '../components/library/tool-call-card';
@@ -35,10 +33,12 @@ function Guard({
   nav,
   active = 'Agents',
   workTitle,
-}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; defaultWorkOpen?: boolean; nav?: string[]; active?: string; workTitle?: string; children: ReactNode }) {
+  panelWidth,
+  sidebarWidth,
+}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; defaultWorkOpen?: boolean; nav?: string[]; active?: string; workTitle?: string; panelWidth?: { min?: number; max?: number; default?: number }; sidebarWidth?: { min?: number; max?: number; default?: number }; children: ReactNode }) {
   if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active}><ScreenLoading /></ScreenFrame>;
   if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active} work={work} workTitle={workTitle} actions={actions} defaultWorkOpen={defaultWorkOpen}>{children}</ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} nav={nav} active={active} work={work} workTitle={workTitle} actions={actions} defaultWorkOpen={defaultWorkOpen} panelWidth={panelWidth} sidebarWidth={sidebarWidth}>{children}</ScreenFrame>;
 }
 
 const ACTIVITY_NAV = ['Thread', 'Inbox 5', 'Tasks', 'Memory', 'Workspace', 'Schedules', 'Activity', 'Usage', 'Permissions', 'Settings'];
@@ -1938,6 +1938,8 @@ export function AgentInboxBoardScreen({
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
   const [agentFilter, setAgentFilter] = useState('all');
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const [columns, setColumns] = useState(3);
   const open = tasks.find((task) => task.id === openId) ?? null;
   const columnOf = (status: BoardTask['status']) => (status === 'waiting' || status === 'failed' ? 'waiting' : status === 'running' ? 'running' : 'done');
   const stateLabel = (task: BoardTask) => (task.status === 'waiting' ? 'Waiting' : task.status === 'failed' ? 'Failed' : task.status === 'running' ? 'Running' : task.status === 'stopped' ? 'Stopped' : 'Done');
@@ -1978,6 +1980,16 @@ export function AgentInboxBoardScreen({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+  useEffect(() => {
+    const node = boardRef.current;
+    if (!node) return;
+    const update = () => setColumns(node.clientWidth > 0 && node.clientWidth < 280 ? 1 : 3);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, empty, view]);
   if (loading) {
     return (
       <ScreenFrame title="Tasks" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={BOARD_NAV} active="Tasks">
@@ -2008,6 +2020,8 @@ export function AgentInboxBoardScreen({
       active="Tasks"
       defaultWorkOpen={Boolean(open)}
       workTitle="Task"
+      panelWidth={{ min: 220, max: 320, default: 240 }}
+      sidebarWidth={{ min: 200, max: 280, default: 220 }}
       actions={<Button size="sm" aria-label="New task" onClick={() => setCreating(true)}>New task</Button>}
       work={
         open ? (
@@ -2064,13 +2078,13 @@ export function AgentInboxBoardScreen({
           ))}
         </ul>
       ) : (
-        <div className="grid gap-3 2xl:grid-cols-3">
+        <div ref={boardRef} data-columns={columns} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {(['waiting', 'running', 'done'] as const).map((column) => (
-            <section key={column} className="rounded-2xl border bg-slate-50 p-3">
+            <section key={column} className="min-w-0 rounded-2xl border bg-slate-50 p-2">
               <h2 className="mb-2 text-sm font-semibold">{column === 'waiting' ? `Needs you ${visible.filter((task) => columnOf(task.status) === 'waiting').length}` : column === 'running' ? `Running ${visible.filter((task) => task.status === 'running').length}` : `Done ${visible.filter((task) => columnOf(task.status) === 'done').length}`}</h2>
               {visible.filter((task) => columnOf(task.status) === column).map((task) => (
-                <button key={task.id} type="button" aria-label={`${task.title}, ${stateLabel(task)}, ${task.agent}`} aria-current={openId === task.id ? 'true' : undefined} className={cn('mb-2 w-full rounded-xl border bg-white p-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', openId === task.id && 'bg-blue-50')} onClick={() => setOpenId(task.id)}>
-                  <span className="font-medium">{task.title}</span>
+                <button key={task.id} type="button" aria-label={`${task.title}, ${stateLabel(task)}, ${task.agent}`} aria-current={openId === task.id ? 'true' : undefined} className={cn('mb-2 w-full rounded-xl border bg-white p-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', openId === task.id && 'bg-blue-50')} onClick={() => setOpenId(task.id)}>
+                  <span className="block font-medium leading-snug">{task.title}</span>
                   <span className="mt-1 block text-xs">{task.elapsed}</span>
                   <span className="mt-1 block text-xs text-slate-500">{task.sources} read · {task.tools} calls · {task.agent}</span>
                 </button>
@@ -2589,115 +2603,453 @@ export function AgentModelUsageScreen({
   );
 }
 
-export function AgentPermissionsScreen(base: ScreenBaseProps) {
-  const [preset, setPreset] = useState('Balanced');
-  const permissionCopy = 'What the agent may do without asking.';
-  const [open, setOpen] = useState('mail');
-  const [rules, setRules] = useState([
-    { id: 'mail-read', app: 'mail', action: 'Read mail', level: 'allow', locked: false },
-    { id: 'mail-send', app: 'mail', action: 'Send mail to a customer', level: 'ask', locked: true },
-    { id: 'docs-write', app: 'docs', action: 'Write a doc', level: 'ask', locked: false },
-    { id: 'pay', app: 'billing', action: 'Pay an invoice', level: 'never', locked: true },
-  ]);
-  const applyPreset = (value: string) => {
-    setPreset(value);
-    setRules((rows) => rows.map((row) => {
-      if (row.locked) return row;
-      if (value === 'Careful') return { ...row, level: 'ask' };
-      if (value === 'Hands-off') return { ...row, level: row.action.startsWith('Read') ? 'allow' : 'allow' };
-      return { ...row, level: row.action.startsWith('Read') ? 'allow' : 'ask' };
-    }));
+const PERM_NAV = ['Thread', 'Inbox 5', 'Tasks', 'Memory', 'Workspace', 'Schedules', 'Activity', 'Usage', 'Permissions', 'Settings'];
+type PermLevel = 'allow' | 'ask' | 'never';
+type PermApp = { id: string; name: string; account?: string };
+type PermRule = { id: string; app: string; action: string; detail?: string; level: PermLevel; kind: 'read' | 'write' | 'risky'; locked?: boolean; limit?: { value: number; unit: string }; recent?: { what: string; outcome: string; at: string }[] };
+const PERM_APPS: PermApp[] = [
+  { id: 'gmail', name: 'Gmail', account: 'alex@fieldwork.co' },
+  { id: 'slack', name: 'Slack', account: 'affectui workspace' },
+  { id: 'github', name: 'GitHub', account: 'fieldwork-labs' },
+  { id: 'drive', name: 'Google Drive', account: 'Shared drive · Clients' },
+  { id: 'stripe', name: 'Stripe', account: 'Fieldwork GmbH' },
+  { id: 'calendar', name: 'Google Calendar', account: 'alex@fieldwork.co' },
+  { id: 'browser', name: 'Web Browser' },
+];
+const PERM_RULES: PermRule[] = [
+  { id: 'gmail-read', app: 'gmail', action: 'Read mail', level: 'allow', kind: 'read' },
+  { id: 'gmail-draft', app: 'gmail', action: 'Draft replies', level: 'allow', kind: 'write' },
+  { id: 'gmail-archive', app: 'gmail', action: 'Archive mail', level: 'allow', kind: 'write' },
+  { id: 'gmail-send', app: 'gmail', action: 'Send mail', level: 'ask', kind: 'risky' },
+  { id: 'gmail-delete', app: 'gmail', action: 'Delete email', level: 'never', kind: 'risky', locked: true },
+  { id: 'slack-read', app: 'slack', action: 'Read channels', level: 'allow', kind: 'read' },
+  { id: 'slack-react', app: 'slack', action: 'React in threads', level: 'allow', kind: 'write' },
+  { id: 'slack-post', app: 'slack', action: 'Post in threads', level: 'ask', kind: 'risky' },
+  { id: 'slack-general', app: 'slack', action: 'Post in #general', detail: 'Slack · 1,284 members', level: 'never', kind: 'risky', locked: true },
+  { id: 'gh-read', app: 'github', action: 'Read repos', level: 'allow', kind: 'read' },
+  { id: 'gh-comment', app: 'github', action: 'Comment on pull requests', level: 'allow', kind: 'write' },
+  { id: 'gh-merge', app: 'github', action: 'Merge to main', level: 'ask', kind: 'risky', locked: true },
+  { id: 'gh-deploy', app: 'github', action: 'Deploy to production', level: 'never', kind: 'risky', locked: true },
+  { id: 'drive-read', app: 'drive', action: 'Read files', level: 'allow', kind: 'read' },
+  { id: 'drive-share', app: 'drive', action: 'Share files', level: 'allow', kind: 'write' },
+  { id: 'drive-edit', app: 'drive', action: 'Edit files', level: 'ask', kind: 'write' },
+  { id: 'drive-delete', app: 'drive', action: 'Delete files', level: 'never', kind: 'risky', locked: true },
+  { id: 'stripe-read', app: 'stripe', action: 'Read payments', level: 'allow', kind: 'read' },
+  { id: 'stripe-refund', app: 'stripe', action: 'Issue refunds', level: 'allow', kind: 'risky', limit: { value: 50, unit: '€' }, recent: [{ what: 'Refund 38 € to Hannah Kim – charged twice', outcome: 'Done', at: '2 hours ago' }, { what: 'Refund 240 € to Lumen Studio', outcome: 'Approved', at: 'yesterday' }, { what: 'Refund 12 € to Jo Park', outcome: 'Done', at: '3 days ago' }] },
+  { id: 'stripe-price', app: 'stripe', action: 'Change prices', level: 'never', kind: 'risky', locked: true },
+  { id: 'cal-read', app: 'calendar', action: 'Read calendar', level: 'allow', kind: 'read' },
+  { id: 'cal-create', app: 'calendar', action: 'Create events', level: 'allow', kind: 'write' },
+  { id: 'cal-invite', app: 'calendar', action: 'Invite people', level: 'ask', kind: 'risky' },
+  { id: 'web-search', app: 'browser', action: 'Search', level: 'allow', kind: 'read' },
+  { id: 'web-forms', app: 'browser', action: 'Fill forms', level: 'ask', kind: 'write' },
+  { id: 'web-buy', app: 'browser', action: 'Buy things', detail: 'Web · With a saved card', level: 'never', kind: 'risky', locked: true },
+];
+const LEVEL_WORD: Record<PermLevel, string> = { allow: 'On its own', ask: 'Asks first', never: 'Never' };
+const PRESETS = [
+  { id: 'Careful', key: 'cautious' as const, copy: 'Reads on its own, asks before it changes anything' },
+  { id: 'Balanced', key: 'balanced' as const, copy: 'Works on its own, asks before anything that needs care' },
+  { id: 'Hands-off', key: 'handsoff' as const, copy: 'Does everything on its own – except the red lines' },
+];
+
+function presetLevel(rule: PermRule, preset: string): PermLevel {
+  if (rule.locked) return rule.level;
+  if (preset === 'Careful') return rule.kind === 'read' ? 'allow' : 'ask';
+  if (preset === 'Hands-off') return 'allow';
+  return rule.kind === 'risky' ? 'ask' : 'allow';
+}
+
+function countLine(rules: PermRule[]) {
+  return {
+    allow: rules.filter((rule) => rule.level === 'allow').length,
+    ask: rules.filter((rule) => rule.level === 'ask').length,
+    never: rules.filter((rule) => rule.level === 'never').length,
   };
-  const apps = [
-    { id: 'mail', name: 'Mail' },
-    { id: 'docs', name: 'Docs' },
-    { id: 'billing', name: 'Billing' },
-  ];
-  return (
-    <Guard
-      title="Permissions"
-      emptyTitle="No apps connected"
-      {...base}
-      work={
-        <div className="space-y-2 text-sm">
-          <h2 className="font-semibold">{apps.find((app) => app.id === open)?.name}</h2>
-          {rules.filter((rule) => rule.app === open).map((rule) => (
-            <label key={rule.id} className="grid gap-1">
-              {rule.action}{rule.locked ? ' · Red line' : ''}
-              <select
-                className="h-8 rounded-md border px-2"
-                value={rule.level}
-                disabled={rule.locked}
-                onChange={(event) => setRules((rows) => rows.map((row) => row.id === rule.id ? { ...row, level: event.target.value } : row))}
-              >
-                {rule.locked ? null : <option value="allow">On its own</option>}
-                <option value="ask">Asks first</option>
-                <option value="never">Never</option>
-              </select>
-            </label>
-          ))}
+}
+
+export function AgentPermissionsScreen({
+  apps = PERM_APPS,
+  rules: rulesProp,
+  defaultApp = 'stripe',
+  onChange,
+  onPreset,
+  onSelect,
+  onConnect,
+  loading,
+  empty,
+  ...base
+}: ScreenBaseProps & {
+  apps?: PermApp[];
+  rules?: PermRule[];
+  defaultApp?: string | null;
+  onChange?: (rule: PermRule) => void;
+  onPreset?: (preset: 'cautious' | 'balanced' | 'handsoff') => void;
+  onSelect?: (appId: string) => void;
+  onConnect?: () => void;
+}) {
+  const reduced = usePrefersReducedMotion();
+  const [preset, setPreset] = useState('Balanced');
+  const [rules, setRules] = useState(rulesProp ?? PERM_RULES);
+  const [open, setOpen] = useState<string | null>(defaultApp);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [limit, setLimit] = useState('50');
+  const [savedLimit, setSavedLimit] = useState('50');
+  const [live, setLive] = useState('');
+  const counts = countLine(rules);
+  const current = apps.find((app) => app.id === open) ?? null;
+  const applyPreset = (value: string) => {
+    if (preset === value) {
+      setRules(PERM_RULES);
+      setLive(`${value} put every action back`);
+      return;
+    }
+    setPreset(value);
+    setRules((rows) => rows.map((row) => ({ ...row, level: presetLevel(row, value) })));
+    const next = countLine((rulesProp ?? PERM_RULES).map((row) => ({ ...row, level: presetLevel(row, value) })));
+    setLive(`${value}: ${next.allow} on its own · asks before ${next.ask} · never ${next.never}`);
+    onPreset?.(PRESETS.find((item) => item.id === value)?.key ?? 'balanced');
+  };
+  const setLevel = (rule: PermRule, level: PermLevel) => {
+    if (rule.locked && level === 'allow') return;
+    const next = { ...rule, level };
+    setRules((rows) => rows.map((row) => row.id === rule.id ? next : row));
+    setLive(`${rule.action}: ${LEVEL_WORD[level]}`);
+    onChange?.(next);
+    setMenu(null);
+  };
+  if (loading) {
+    return (
+      <ScreenFrame title="Permissions" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={PERM_NAV} active="Permissions">
+        <div role="status" aria-busy="true" aria-label="Loading permissions" className="mx-auto max-w-[680px] space-y-2">
+          {[0, 1, 2, 3].map((item) => <div key={item} className="h-12 rounded-xl bg-slate-100" />)}
         </div>
+      </ScreenFrame>
+    );
+  }
+  if (empty) {
+    return (
+      <ScreenFrame title="Permissions" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={PERM_NAV} active="Permissions">
+        <ScreenEmpty title="No apps connected" description="Connected apps and what the agent may do in each one show up here." action={<Button size="sm" onClick={() => (onConnect ? onConnect() : base.onNavigate?.('Integrations'))}>Connect app</Button>} />
+      </ScreenFrame>
+    );
+  }
+  return (
+    <ScreenFrame
+      title="Permissions"
+      workspace={base.workspace}
+      user={base.user}
+      onNavigate={base.onNavigate}
+      className={base.className}
+      nav={PERM_NAV}
+      active="Permissions"
+      defaultWorkOpen={Boolean(open)}
+      workTitle="App"
+      work={
+        current ? (
+          <div className="space-y-3 text-sm">
+            <h2 className="font-semibold">{current.name}</h2>
+            <p className="text-slate-500">{current.account ?? current.name}</p>
+            {rules.filter((rule) => rule.app === current.id).map((rule) => (
+              <div key={rule.id} className="rounded-xl border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span>{rule.action}{rule.locked ? ' · Red line' : ''}</span>
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={menu === rule.id}
+                    aria-label={`${rule.action}, ${LEVEL_WORD[rule.level]}${rule.locked ? ', red line, never on its own' : ''}`}
+                    className="rounded-md border px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    onClick={() => setMenu(menu === rule.id ? null : rule.id)}
+                  >
+                    {LEVEL_WORD[rule.level]}
+                  </button>
+                </div>
+                {menu === rule.id ? (
+                  <div role="menu" className="mt-2 rounded-md border p-1" onKeyDown={(event) => { if (event.key === 'Escape') setMenu(null); }}>
+                    {(rule.locked ? (['ask', 'never'] as const) : (['allow', 'ask', 'never'] as const)).map((level) => (
+                      <button key={level} type="button" role="menuitem" className="block w-full rounded px-2 py-1 text-left" onClick={() => setLevel(rule, level)}>{LEVEL_WORD[level]}</button>
+                    ))}
+                    {rule.locked ? <p className="px-2 py-1 text-xs text-slate-500">A red line is never on its own.</p> : null}
+                  </div>
+                ) : null}
+                {rule.limit ? (
+                  <label className="mt-2 flex items-center gap-2">
+                    On its own up to
+                    <input
+                      aria-label="Refund limit"
+                      className="h-8 rounded-md border px-2"
+                      style={{ width: `${Math.max(3, limit.length + 2)}ch` }}
+                      value={limit}
+                      onChange={(event) => setLimit(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') { setSavedLimit(limit); setLive(`Issue refunds: On its own up to ${limit} €`); onChange?.({ ...rule, limit: { value: Number(limit), unit: '€' } }); }
+                        if (event.key === 'Escape') setLimit(savedLimit);
+                      }}
+                    />
+                    € · asks above
+                  </label>
+                ) : null}
+              </div>
+            ))}
+            {current.id === 'stripe' ? (
+              <section>
+                <h3 className="font-medium">Lately</h3>
+                <ul className="mt-2 space-y-2">
+                  {(rules.find((rule) => rule.id === 'stripe-refund')?.recent ?? []).map((item) => (
+                    <li key={item.what}>{item.what}<span className="mt-0.5 block text-xs text-slate-500">Issue refunds · {item.at} · {item.outcome}</span></li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        ) : <p className="text-sm text-slate-500">Open an app to see its actions.</p>
       }
     >
-      <p className="mb-3 text-sm text-slate-500">{permissionCopy}</p>
-      <AutonomyDial title="Autonomy" defaultLevel={preset} onLevelChange={applyPreset} />
-      <section className="mt-4 rounded-2xl border p-4">
-        <h2 className="text-sm font-semibold">Red lines</h2>
-        <ul className="mt-2 space-y-1 text-sm">
-          {rules.filter((rule) => rule.locked).map((rule) => <li key={rule.id}>{rule.action} · always asks or never</li>)}
+      <div className="mx-auto max-w-[680px]">
+        <p className="sr-only" aria-live="polite">{live}</p>
+        <p className="mb-4 text-sm text-slate-500">What your agent – and every agent it starts – may do without asking you first</p>
+        <h2 className="text-sm font-semibold">How much it does on its own</h2>
+        <div role="radiogroup" aria-label="How much it does on its own" className="mt-2 grid gap-2 sm:grid-cols-3" onKeyDown={(event) => {
+          const index = PRESETS.findIndex((item) => item.id === preset);
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); applyPreset(PRESETS[(index + 1) % PRESETS.length].id); }
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); applyPreset(PRESETS[(index + PRESETS.length - 1) % PRESETS.length].id); }
+        }}>
+          {PRESETS.map((item) => (
+            <button key={item.id} type="button" role="radio" aria-checked={preset === item.id} tabIndex={preset === item.id ? 0 : -1} className={cn('rounded-xl border p-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', preset === item.id && 'bg-blue-50')} onClick={() => applyPreset(item.id)}>
+              <span className="font-medium">{item.id}</span>
+              <span className="mt-1 block text-xs text-slate-500">{item.copy}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-sm">Does {counts.allow} things on its own · asks before {counts.ask} · never does {counts.never}</p>
+        <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+          <span className={cn('bg-emerald-500', !reduced && 'transition-[width] duration-300')} style={{ width: `${(counts.allow / rules.length) * 100}%` }} />
+          <span className={cn('bg-amber-400', !reduced && 'transition-[width] duration-300')} style={{ width: `${(counts.ask / rules.length) * 100}%` }} />
+          <span className={cn('bg-slate-400', !reduced && 'transition-[width] duration-300')} style={{ width: `${(counts.never / rules.length) * 100}%` }} />
+        </div>
+        <h2 className="mt-5 text-sm font-semibold">Apps {apps.length}</h2>
+        <ul className="mt-2 space-y-2">
+          {apps.map((app) => {
+            const mine = countLine(rules.filter((rule) => rule.app === app.id));
+            const label = `${app.name}${app.account ? `, ${app.account}` : ''}: ${mine.allow} on its own · asks before ${mine.ask}${mine.never ? ` · never ${mine.never}` : ''}`;
+            return (
+              <li key={app.id}>
+                <button type="button" aria-label={label} aria-current={open === app.id ? 'true' : undefined} title={label} className={cn('w-full rounded-xl border px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', open === app.id && 'bg-blue-50')} onClick={() => { setOpen(app.id); onSelect?.(app.id); }}>
+                  <span className="flex items-center gap-2">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-xs">{app.name.slice(0, 1)}</span>
+                    <span className="min-w-0 truncate font-medium">{app.name}</span>
+                    <span className="truncate text-xs text-slate-500">{app.account}</span>
+                  </span>
+                  <span className="mt-1 block text-xs">{mine.allow} on its own · asks before {mine.ask}{mine.never ? ` · never ${mine.never}` : ''}</span>
+                  <span className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                    <span className="bg-emerald-500" style={{ width: `${(mine.allow / Math.max(1, mine.allow + mine.ask + mine.never)) * 100}%` }} />
+                    <span className="bg-amber-400" style={{ width: `${(mine.ask / Math.max(1, mine.allow + mine.ask + mine.never)) * 100}%` }} />
+                    <span className="bg-slate-400" style={{ width: `${(mine.never / Math.max(1, mine.allow + mine.ask + mine.never)) * 100}%` }} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
-      </section>
-      <ul className="mt-4 space-y-2">
-        {apps.map((app) => {
-          const mine = rules.filter((rule) => rule.app === app.id);
-          return (
-            <li key={app.id}>
-              <button type="button" aria-current={open === app.id ? 'true' : undefined} className={cn('w-full rounded-xl border px-3 py-2 text-left text-sm', open === app.id && 'bg-blue-50')} onClick={() => setOpen(app.id)}>
-                {app.name}: {mine.filter((rule) => rule.level === 'allow').length} on its own · asks before {mine.filter((rule) => rule.level === 'ask').length} · never {mine.filter((rule) => rule.level === 'never').length}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Guard>
+        <section className="mt-5 rounded-2xl border p-4">
+          <h2 className="text-sm font-semibold">Red lines</h2>
+          <p className="mt-1 text-xs text-slate-500">These always ask – or never happen – whatever you pick above</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {rules.filter((rule) => rule.locked).map((rule) => (
+              <li key={rule.id}>
+                <button type="button" className="w-full rounded-md px-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setOpen(rule.app); onSelect?.(rule.app); }}>
+                  {rule.action} · {apps.find((app) => app.id === rule.app)?.name}{rule.detail ? ` · ${rule.detail}` : ''} · {LEVEL_WORD[rule.level]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </ScreenFrame>
   );
 }
 
-export function AgentReleasesScreen(base: ScreenBaseProps) {
+const REL_NAV = ['Overview', 'Agents', 'Executions', 'Guardrails', 'Releases'];
+type ReleaseRow = { id: string; version: string; summary: string; author: string; age: string; status: string; share?: number };
+const RELEASES: ReleaseRow[] = [
+  { id: 'r15', version: 'v15', summary: 'Shorter answers, a newer model and an order lookup before every answer', author: 'Maya Chen', age: '3h ago', status: 'Rolling out', share: 5 },
+  { id: 'r14', version: 'v14', summary: 'Clearer refund wording, and a person takes over after two failed answers', author: 'Leo Park', age: '2d ago', status: 'Live' },
+  { id: 'r13', version: 'v13', summary: 'Lower temperature for steadier answers', author: 'Maya Chen', age: '5d ago', status: 'Rolled back' },
+  { id: 'r12', version: 'v12', summary: 'Answers in German, French and Spanish', author: 'Sam Rivera', age: '9d ago', status: 'Retired' },
+  { id: 'r11', version: 'v11', summary: 'Order status straight from the shop', author: 'Leo Park', age: '14d ago', status: 'Retired' },
+  { id: 'r10', version: 'v10', summary: 'First release – triage and answers from the help center', author: 'Sam Rivera', age: '21d ago', status: 'Retired' },
+];
+const REL_METRICS = [
+  { label: 'Runs', live: '1,844', next: '96', change: '', gate: '' },
+  { label: 'Success rate', live: '94.1 %', next: '96.8 %', change: '+2.7 pts', gate: '≥ 93.0 %' },
+  { label: 'Thumbs down', live: '3.2 %', next: '1.7 %', change: '−1.5 pts', gate: '≤ 5.0 %' },
+  { label: 'Latency, p95', live: '6.8s', next: '4.4s', change: '−35.1 %', gate: '≤ 8.0s' },
+  { label: 'Cost per run', live: '$0.042', next: '$0.053', change: '+24.6 %', gate: '≤ $0.060' },
+  { label: 'Guardrail catches', live: '1.9 %', next: '1.7 %', change: '−0.2 pts', gate: '—' },
+];
+
+export function AgentReleasesScreen({
+  title = 'Releases',
+  defaultOpen = 'r15',
+  onPromote,
+  onPause,
+  onRollback,
+  onNewRelease,
+  loading,
+  empty,
+  ...base
+}: ScreenBaseProps & {
+  title?: string;
+  defaultOpen?: string | null;
+  onPromote?: (release: ReleaseRow, share: number) => void;
+  onPause?: (release: ReleaseRow, paused: boolean) => void;
+  onRollback?: (release: ReleaseRow) => void;
+  onNewRelease?: () => void;
+}) {
+  const reduced = usePrefersReducedMotion();
   const stages = [5, 25, 50, 100];
-  const [share, setShare] = useState(10);
+  const [share, setShare] = useState(5);
   const [paused, setPaused] = useState(false);
-  const [status, setStatus] = useState('canary');
+  const [status, setStatus] = useState('Rolling out');
+  const [openId, setOpenId] = useState<string | null>(defaultOpen);
+  const [focusId, setFocusId] = useState(defaultOpen ?? 'r15');
+  const [countdown, setCountdown] = useState(5);
   const next = stages.find((stage) => stage > share) ?? 100;
+  const open = RELEASES.find((item) => item.id === openId) ?? null;
+  const current = RELEASES.find((item) => item.id === 'r15')!;
+  useEffect(() => {
+    if (paused || status !== 'Rolling out' || share >= 100) return;
+    const timer = window.setInterval(() => {
+      setCountdown((value) => {
+        if (value <= 1) {
+          setShare((shareNow) => {
+            const step = stages.find((stage) => stage > shareNow) ?? 100;
+            setStatus(step === 100 ? 'Live' : 'Rolling out');
+            return step;
+          });
+          return 5;
+        }
+        return value - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [paused, share, status]);
+  if (loading) {
+    return (
+      <ScreenFrame title={title} workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={REL_NAV} active="Releases">
+        <div role="status" aria-busy="true" aria-label="Loading releases" className="space-y-2">{[0, 1, 2].map((item) => <div key={item} className="h-12 rounded-xl bg-slate-100" />)}</div>
+      </ScreenFrame>
+    );
+  }
+  if (empty) {
+    return (
+      <ScreenFrame title={title} workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={REL_NAV} active="Releases">
+        <ScreenEmpty title="No releases yet" description="A new version shows up here while it rolls out." />
+      </ScreenFrame>
+    );
+  }
   return (
-    <Guard
-      title="Releases"
-      emptyTitle="No releases yet"
-      {...base}
+    <ScreenFrame
+      title={title}
+      workspace={base.workspace}
+      user={base.user}
+      onNavigate={base.onNavigate}
+      className={base.className}
+      nav={REL_NAV}
+      active="Releases"
+      defaultWorkOpen={Boolean(open)}
+      workTitle="Release"
+      actions={<Button size="sm" onClick={() => onNewRelease?.()}>New release</Button>}
       work={
-        <div className="space-y-2 text-sm">
-          <h2 className="font-semibold">v13 · {paused ? 'paused' : 'rolling out'}</h2>
-          <p>Cite the source in every answer.</p>
-          <InlineDiff original="Answer briefly." suggested="Answer briefly and cite the source." label="Prompt diff" />
-        </div>
+        open ? (
+          <div className="space-y-3 text-sm">
+            <h2 className="font-semibold">Release {open.version}</h2>
+            <p>{open.summary}</p>
+            <p>{open.id === 'r15' ? `${status} · ${share} %` : open.status} · {open.author} · {open.age}</p>
+            {open.id === 'r15' ? <p>Rollout {share} % now · {next === 100 ? 'Everyone' : `${next} %`} Next · 50 % · Everyone</p> : null}
+            <p className="font-medium">What changed {open.id === 'r15' ? 3 : open.id === 'r14' ? 2 : 1}</p>
+            <ul className="space-y-1">
+              {open.id === 'r15' ? <><li>Model Claude Sonnet 5 → Claude Sonnet 5.5</li><li>Prompt Answers in at most four sentences</li><li>New tool orders.lookup</li></> : null}
+              {open.id === 'r14' ? <><li>Prompt Clearer refund wording</li><li>A person takes over after two failed answers</li></> : null}
+              {open.id !== 'r15' && open.id !== 'r14' ? <li>{open.summary}</li> : null}
+            </ul>
+            <div>
+              <p className="font-medium">{open.id === 'r15' ? 'Prompt +2 −1' : 'Prompt'}</p>
+              <p>You are the support agent for Northwind.</p>
+              {open.id === 'r15' ? (
+                <>
+                  <p><span className="sr-only">Removed: </span>− Removed: Answer as completely as you can.</p>
+                  <p><span className="sr-only">Added: </span>+ Added: Answer in at most four sentences. Offer details on request. Never promise a delivery date.</p>
+                  <p><span className="sr-only">Added: </span>+ Added: Look the order up before you answer anything about it.</p>
+                </>
+              ) : open.id === 'r14' ? (
+                <>
+                  <p><span className="sr-only">Removed: </span>− Removed: Keep refund answers short.</p>
+                  <p><span className="sr-only">Added: </span>+ Added: Explain the refund in plain words, and hand the thread to a person after two failed answers.</p>
+                </>
+              ) : <p>{open.summary}</p>}
+            </div>
+          </div>
+        ) : <p className="text-sm text-slate-500">Open a release to see the prompt diff.</p>
       }
     >
-      <div className="mb-4 grid gap-3 md:grid-cols-2">
-        <StatCard label="Live success" value="96%" />
-        <StatCard label="Candidate success" value="94%" />
+      <p className="mb-3 text-sm">v15 is rolling out · Support agent</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => { const nextPaused = !paused; setPaused(nextPaused); onPause?.(current, nextPaused); }}>{paused ? 'Resume' : 'Pause'}</Button>
+        <Button size="sm" variant="secondary" onClick={() => { setShare(0); setStatus('Rolled back'); onRollback?.(current); }}>Roll back</Button>
+        <Button size="sm" disabled={paused || share >= 100 || status === 'Rolled back'} onClick={() => { setShare(next); setStatus(next === 100 ? 'Live' : 'Rolling out'); setCountdown(5); onPromote?.(current, next); }}>{share >= 50 ? 'Finish' : `Promote to ${next} %`}</Button>
       </div>
-      <p className="mb-2 text-sm" role="status">{share}% of runs on the new version · {paused ? 'Paused' : `Next step ${next}%`}</p>
-      <div className="mb-3 h-3 rounded-full bg-slate-100"><div className="h-3 rounded-full bg-accent" style={{ width: `${share}%` }} /></div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Button size="sm" disabled={paused || share >= 100} onClick={() => { setShare(next); setStatus(next === 100 ? 'live' : 'canary'); }}>{share >= 50 ? 'Finish' : 'Promote'}</Button>
-        <Button size="sm" variant="secondary" onClick={() => setPaused((value) => !value)}>{paused ? 'Resume' : 'Pause'}</Button>
-        <Button size="sm" variant="secondary" onClick={() => { setShare(0); setStatus('rolled-back'); }}>Roll back</Button>
+      <p className="mb-2 text-sm" role="status">{share} % of runs on the new version · {paused ? 'Paused' : status === 'Rolled back' ? 'Rolled back' : `Next: ${next} % in ${countdown}s`}</p>
+      <div className="mb-2 flex gap-2 text-xs text-slate-500"><span>5 %</span><span>25 %</span><span>50 %</span><span>All</span></div>
+      <div role="progressbar" aria-label={`${share} % of runs on the new version`} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} className="mb-4 h-3 overflow-hidden rounded-full bg-slate-100">
+        <div className={cn('h-3 rounded-full bg-accent', !paused && status === 'Rolling out' && !reduced && 'animate-pulse')} style={{ width: `${share}%` }} />
       </div>
-      <ol className="space-y-2 text-sm">
-        <li className="rounded-xl border px-3 py-2">v13 · Cite sources · {status} · {share}%</li>
-        <li className="rounded-xl border px-3 py-2">v12 · Live · everyone</li>
+      <table className="mb-4 w-full text-sm">
+        <caption className="sr-only">v14 and v15 side by side</caption>
+        <thead><tr><th className="py-1 text-left">Metric</th><th className="py-1 text-left">v14 / v15</th></tr></thead>
+        <tbody>
+          {REL_METRICS.map((row) => (
+            <tr key={row.label} className="align-top">
+              <th className="py-1 pr-2 text-left font-medium">{row.label}</th>
+              <td className="py-1">
+                <span>v14 {row.live}</span>
+                <span> · v15 {row.next}</span>
+                {row.change ? <span> · Change {row.change}</span> : null}
+                {row.gate ? <span> · Gate {row.gate}</span> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2 className="mb-2 text-sm font-semibold">All releases</h2>
+      <ol
+        className="space-y-2"
+        tabIndex={0}
+        aria-label="All releases"
+        onKeyDown={(event) => {
+          const index = RELEASES.findIndex((item) => item.id === focusId);
+          if (event.key === 'ArrowDown') { event.preventDefault(); setFocusId(RELEASES[Math.min(RELEASES.length - 1, index + 1)].id); }
+          if (event.key === 'ArrowUp') { event.preventDefault(); setFocusId(RELEASES[Math.max(0, index - 1)].id); }
+          if (event.key === 'Home') { event.preventDefault(); setFocusId(RELEASES[0].id); }
+          if (event.key === 'End') { event.preventDefault(); setFocusId(RELEASES[RELEASES.length - 1].id); }
+          if (event.key === 'Enter') { event.preventDefault(); setOpenId((value) => value === focusId ? null : focusId); }
+        }}
+      >
+        {RELEASES.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              aria-label={`${item.version}, ${item.summary}, ${item.id === 'r15' ? `${status} · ${share} %` : item.status}, ${item.author}, ${item.age}`}
+              aria-current={focusId === item.id ? 'true' : undefined}
+              className={cn('w-full rounded-xl border px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', focusId === item.id && 'bg-blue-50')}
+              onClick={() => { setFocusId(item.id); setOpenId(item.id); }}
+            >
+              <span className="font-medium">{item.version}</span> · {item.summary}
+              <span className="mt-1 block text-xs text-slate-500">{item.id === 'r15' ? `${status} · ${share} %` : item.status} · {item.author} · {item.age}</span>
+            </button>
+          </li>
+        ))}
       </ol>
-    </Guard>
+    </ScreenFrame>
   );
 }
 

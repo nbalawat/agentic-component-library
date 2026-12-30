@@ -359,6 +359,10 @@ export function ScreenFrame({
     area.open(workTitle);
     setWorkOpen(true);
   }, [workTitle]);
+  useEffect(() => {
+    if (workContent || workTitle || defaultWorkOpen || defaultPanelOpen) return;
+    setWorkOpen(false);
+  }, [defaultPanelOpen, defaultWorkOpen, workContent, workTitle]);
 
   const resolvedLayout = layout ?? variant;
   const shell =

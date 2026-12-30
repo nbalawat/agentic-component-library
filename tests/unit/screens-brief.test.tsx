@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_CATALOG } from '../../src/screens/catalog';
 import { SCREEN_VIEWS } from '../../src/screens/registry';
 import { AccountsDatabaseScreen } from '../../src/screens/workspace-screens';
-import { AgentActivityScreen, AgentAgentsScreen, AgentCoordinationScreen, AgentDecisionsScreen, AgentExecutionsScreen, AgentGuardrailsScreen, AgentHQScreen, AgentInboxBoardScreen, AgentInboxScreen, AgentInvestigationScreen, AgentMemoryScreen, AgentModelUsageScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
-import { AgentRunHandoffsScreen } from '../../src/screens/run-screens';
+import { AgentActivityScreen, AgentAgentsScreen, AgentCoordinationScreen, AgentDecisionsScreen, AgentExecutionsScreen, AgentGuardrailsScreen, AgentHQScreen, AgentInboxBoardScreen, AgentInboxScreen, AgentInvestigationScreen, AgentMemoryScreen, AgentModelUsageScreen, AgentPermissionsScreen, AgentReleasesScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
+import { AgentOrchestrationScreen, AgentRunHandoffsScreen } from '../../src/screens/run-screens';
+import { orchestrationAgents } from '../../src/screens/fixtures';
 import { AIChatWorkflowBuilderScreen } from '../../src/screens/chat-screens';
 import { FlowBuilder } from '../../src/components/library/flow-builder';
 import { HandoffSwimlanes } from '../../src/components/library/handoff-swimlanes';
@@ -30,9 +31,9 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'agent-investigation': ['Latency spike', 'Run 4291', 'Search Sentry', 'PR #4127'],
   'agent-memory': ['Lead with the decision', 'Works from Vienna', 'Nothing goes out to clients on a Friday afternoon', 'Northwind'],
   'agent-analytics': ['Sonnet 5.5', 'Support Copilot', '48.3M', 'DeepSeek V4'],
-  'agent-orchestration': ['Market research', 'Orchestrator'],
-  'agent-permissions': ['without asking'],
-  'agent-releases': ['rolling out', 'Promote'],
+  'agent-orchestration': ['Market research', 'Orchestrator', 'Q4 market report', 'Fact-checker', 'Claim check'],
+  'agent-permissions': ['without asking', 'Gmail', 'Stripe', 'Does 14 things on its own', 'Issue refunds'],
+  'agent-releases': ['v15 is rolling out', 'Promote to 25', 'Maya Chen', 'orders.lookup'],
   'agents-roadmap': ['Migrate 1,284 repos to Node 22', 'Translate the docs into 6 languages'],
   'agent-run-detail': ['Migrate users table', 'Stop'],
   'agent-schedules': ['Competitor scan', 'Inbox triage'],
@@ -463,6 +464,7 @@ describe('Agent / Inbox Board brief', () => {
     expect(screen.getByText('Review PR #482')).toBeInTheDocument();
     expect(screen.getByText(/2 need you, 3 running/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Migrate users table' })).toBeInTheDocument();
+    expect(container.querySelector('[data-columns="3"]')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: 'migrate' }));
     expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
@@ -504,6 +506,92 @@ describe('Agent / Memory brief', () => {
     await user.click(screen.getByRole('button', { name: /To review/ }));
     await user.click(screen.getAllByRole('button', { name: 'Keep' })[0]);
     expect(onKeep).toHaveBeenCalled();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Orchestration brief', () => {
+  it('shows the live market-research tree, opens Writer, and pauses the run', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onRunControl = vi.fn();
+    const onResolve = vi.fn();
+    const { container } = render(<AgentOrchestrationScreen agents={orchestrationAgents} onSelect={onSelect} onRunControl={onRunControl} onResolve={onResolve} />);
+    expect(screen.getByRole('button', { name: 'Orchestrations' })).toBeInTheDocument();
+    expect(screen.getByText(/Write the Q4 market report on European e-bike makers/)).toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: 'Fact-checker: Running' })).toBeInTheDocument();
+    expect(screen.getByRole('treeitem', { name: 'Claim check: Failed' })).toBeInTheDocument();
+    expect(screen.getByText('Agents done 10/17')).toBeInTheDocument();
+    expect(screen.getByText('Cost $2.18')).toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    await user.click(screen.getByRole('treeitem', { name: 'Writer: Needs you' }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'Writer' }));
+    expect(screen.getByRole('heading', { name: 'Writer' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onResolve).toHaveBeenCalledWith(expect.objectContaining({ name: 'Writer' }), 'approve');
+    expect(screen.getByRole('treeitem', { name: 'Writer: Done' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('heading', { name: 'Writer' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pause run' }));
+    expect(onRunControl).toHaveBeenCalledWith('pause');
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Tokens & cost' }));
+    expect(screen.getByRole('table', { name: 'Tokens and cost' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('starts from the empty canvas', async () => {
+    const user = userEvent.setup();
+    const onRunControl = vi.fn();
+    render(<AgentOrchestrationScreen empty onRunControl={onRunControl} />);
+    expect(screen.getByRole('heading', { name: 'Start the run' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Start run' })[0]);
+    expect(onRunControl).toHaveBeenCalledWith('start');
+  });
+});
+
+describe('Agent / Permissions brief', () => {
+  it('shows the seven apps, Stripe actions, and a red line that stays never', async () => {
+    const user = userEvent.setup();
+    const onPreset = vi.fn();
+    const onChange = vi.fn();
+    const { container } = render(<AgentPermissionsScreen onPreset={onPreset} onChange={onChange} />);
+    expect(screen.getByRole('radio', { name: /Balanced/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText('Does 14 things on its own · asks before 6 · never does 6')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gmail, alex@fieldwork.co: 3 on its own · asks before 1 · never 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Stripe' })).toBeInTheDocument();
+    expect(screen.getByText('Refund 38 € to Hannah Kim – charged twice')).toBeInTheDocument();
+    expect(screen.getByText(/Delete email · Gmail · Never/)).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /Hands-off/ }));
+    expect(onPreset).toHaveBeenCalledWith('handsoff');
+    expect(screen.getByText(/Delete email · Gmail · Never/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Issue refunds, On its own/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Asks first' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'stripe-refund', level: 'ask' }));
+    expect(screen.getByText('Issue refunds: Asks first')).toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Releases brief', () => {
+  it('rolls v15 from 5% and opens the prompt diff', async () => {
+    const user = userEvent.setup();
+    const onPromote = vi.fn();
+    const { container } = render(<AgentReleasesScreen onPromote={onPromote} />);
+    expect(screen.getByText(/v15 is rolling out/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '5 % of runs on the new version' })).toBeInTheDocument();
+    expect(screen.getByText(/v15 96\.8 %/)).toBeInTheDocument();
+    expect(screen.getByText(/Gate ≥ 93\.0 %/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Release v15' })).toBeInTheDocument();
+    expect(screen.getByText(/Removed: Answer as completely as you can/)).toBeInTheDocument();
+    expect(screen.getByText(/Look the order up before you answer anything about it/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Promote to 25 %' }));
+    expect(onPromote).toHaveBeenCalledWith(expect.objectContaining({ version: 'v15' }), 25);
+    expect(screen.getByRole('progressbar', { name: '25 % of runs on the new version' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /v14, Clearer refund wording/ }));
+    expect(screen.getByRole('heading', { name: 'Release v14' })).toBeInTheDocument();
     expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });

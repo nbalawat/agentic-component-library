@@ -62,9 +62,23 @@ export const chatMessages: ChatMessage[] = [
 ];
 
 export const orchestrationAgents: OrchestrationAgent[] = [
-  { id: 'lead', name: 'Orchestrator', role: 'Lead', task: 'Market research', model: 'Opus', status: 'running', start: 0, cost: 0.42, tasks: [{ id: 't0', title: 'Split the work', status: 'done' }] },
-  { id: 'research', parent: 'lead', name: 'Researcher', role: 'Research', task: 'Compare competitors', model: 'Sonnet', status: 'done', start: 4_000, end: 40_000, cost: 0.29 },
-  { id: 'writer', parent: 'lead', name: 'Writer', role: 'Write', task: 'Draft the memo', model: 'Sonnet', status: 'waiting', start: 12_000, cost: 0.18, ask: 'Publish the draft?' },
+  { id: 'lead', name: 'Orchestrator', role: 'Lead', task: 'Write the Q4 market report on European e-bike makers', model: 'Opus 5.5', status: 'running', start: 0, cost: 2.18, tokens: '84.2K', duration: '1m 40s', tasks: [{ id: 't0', title: 'Split the work across research, analysis and writing', status: 'done' }], context: 'Market research · run_8f3a2c' },
+  { id: 'research', parent: 'lead', name: 'Researcher', role: 'Research', task: 'Find what each maker sold, at what price, and why', model: 'Sonnet 5.5', status: 'done', start: 2_000, end: 43_000, cost: 0.41, tokens: '62.1K', duration: '41s', tasks: [{ id: 't1', title: 'Collect maker sales and prices', status: 'done' }], context: 'Twelve largest makers' },
+  { id: 'web', parent: 'research', name: 'Web search', role: 'Research', task: 'Find 2025 sales figures for the twelve largest makers', model: 'Gemini 3.8 Flash', status: 'done', start: 3_000, end: 15_000, cost: 0.06, tokens: '18.4K', duration: '12s' },
+  { id: 'pages', parent: 'research', name: 'Page reader', role: 'Research', task: 'Read the 18 best sources in full and pull the numbers', model: 'Gemini 3.8 Flash', status: 'done', start: 8_000, end: 15_100, cost: 0.04, tokens: '22.0K', duration: '7.1s' },
+  { id: 'scan', parent: 'research', name: 'Competitor scan', role: 'Research', task: 'Compare price, range and channels across nine makers', model: 'GPT-6 Mini', status: 'done', start: 6_000, end: 42_000, cost: 0.08, tokens: '14.2K', duration: '36s' },
+  { id: 'prices', parent: 'research', name: 'Pricing scraper', role: 'Research', task: "Collect list prices for 64 models from the makers' shops", model: 'Gemini 3.8 Flash', status: 'done', start: 10_000, end: 27_000, cost: 0.03, tokens: '9.8K', duration: '17s' },
+  { id: 'analyst', parent: 'lead', name: 'Data analyst', role: 'Analysis', task: 'Size the market and model its growth up to 2028', model: 'GPT-6 Sol', status: 'done', start: 20_000, end: 79_000, cost: 0.62, tokens: '71.5K', duration: '59s' },
+  { id: 'filings', parent: 'analyst', name: 'Filings reader', role: 'Analysis', task: 'Pull revenue and margins from seven annual reports', model: 'Sonnet 5.5', status: 'done', start: 22_000, end: 42_000, cost: 0.19, tokens: '28.3K', duration: '20s' },
+  { id: 'sizing', parent: 'analyst', name: 'Market sizing', role: 'Analysis', task: 'Estimate the 2025 market size for each country', model: 'GPT-6 Mini', status: 'done', start: 30_000, end: 55_000, cost: 0.04, tokens: '11.6K', duration: '25s' },
+  { id: 'charts', parent: 'analyst', name: 'Chart builder', role: 'Analysis', task: 'Draw the six charts for the report', model: 'Sonnet 5.5', status: 'done', start: 60_000, end: 71_000, cost: 0.08, tokens: '8.4K', duration: '11s' },
+  { id: 'writer', parent: 'lead', name: 'Writer', role: 'Writing', task: 'Draft the report from the findings and the charts', model: 'Opus 5.5', status: 'waiting', start: 44_000, cost: 0.39, tokens: '41.0K', duration: '56s', ask: 'Approve the draft?', tasks: [{ id: 't2', title: 'Draft the six sections', status: 'waiting' }], context: 'Findings and six charts' },
+  { id: 'outline', parent: 'writer', name: 'Outline', role: 'Writing', task: 'Outline six sections and the executive summary', model: 'Sonnet 5.5', status: 'done', start: 45_000, end: 52_700, cost: 0.05, tokens: '6.2K', duration: '7.7s' },
+  { id: 'sections', parent: 'writer', name: 'Section drafter', role: 'Writing', task: 'Write sections 1–6 with a citation for every number', model: 'Sonnet 5.5', status: 'queued', start: 53_000, duration: '–' },
+  { id: 'facts', parent: 'lead', name: 'Fact-checker', role: 'Review', task: 'Check every number and quote in the findings', model: 'Sonnet 5.5', status: 'running', start: 72_000, cost: 0.13, tokens: '19.7K', duration: '28s' },
+  { id: 'claims', parent: 'facts', name: 'Claim check', role: 'Review', task: 'Check 58 claims against their sources', model: 'GPT-6 Mini', status: 'failed', start: 74_000, end: 82_500, cost: 0.03, tokens: '7.1K', duration: '8.5s', error: 'Two sources timed out' },
+  { id: 'retry', parent: 'facts', name: 'Claim check · retry', role: 'Review · retry', task: 'Check the 17 claims that are left, with backoff', model: 'GPT-6 Mini', status: 'running', start: 83_000, cost: 0.01, tokens: '3.4K', duration: '17s', retryOf: 'claims' },
+  { id: 'reviewer', parent: 'lead', name: 'Reviewer', role: 'Review', task: 'Read the draft end to end and sign it off', model: 'Opus 5.5', status: 'queued', duration: '–' },
 ];
 
 export const accounts: AccountRow[] = [

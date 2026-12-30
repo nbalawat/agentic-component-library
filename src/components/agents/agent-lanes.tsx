@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { Badge, statusTone } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { elapsedMs, useNow } from '../../lib/clock';
@@ -43,6 +44,9 @@ export function AgentLanes({
   const start = clock - span;
   const waiting = tasks.filter((task) => task.status === 'waiting').length;
   const [openId, setOpenId] = useState<string | null>(tasks.find((task) => task.status === 'waiting')?.id ?? null);
+  const [tipId, setTipId] = useState<string | null>(null);
+  const reduced = usePrefersReducedMotion();
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
   return (
     <section className={cn('max-w-[760px] rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="mb-3 flex justify-between text-sm">
@@ -65,20 +69,34 @@ export function AgentLanes({
                 const width = Math.max(8, ((((task.end ?? clock) - task.start) / span) * 100));
                 const open = openId === task.id;
                 return (
-                  <li key={task.id} className="absolute top-2 min-w-[9.5rem]" style={{ left: `${Math.min(left, 62)}%`, width: `${Math.min(Math.max(width, 28), 100 - Math.min(left, 62))}%` }}>
+                  <li key={task.id} className={cn('absolute top-2 min-w-[9.5rem]', left < 4 && 'opacity-40')} style={{ left: `${Math.min(left, 62)}%`, width: `${Math.min(Math.max(width, 28), 100 - Math.min(left, 62))}%` }}>
                     <button
                       type="button"
+                      ref={(node) => { buttons.current[task.id] = node; }}
                       aria-expanded={task.status === 'waiting' ? open : undefined}
                       aria-label={`${agent.name}, ${task.title}, ${statusLabel(task.status)}, ${formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}`}
-                      className="w-full rounded-md border bg-white px-2 py-1 text-left text-xs"
+                      className={cn(
+                        'w-full rounded-md border bg-white px-2 py-1 text-left text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
+                        task.status === 'running' && !reduced && 'animate-pulse',
+                        task.status === 'waiting' && !reduced && 'ring-2 ring-amber-300',
+                      )}
                       onClick={() => {
                         if (task.status === 'waiting') setOpenId(open ? null : task.id);
-                        else onOpen?.(task);
+                        else {
+                          setTipId(tipId === task.id ? null : task.id);
+                          onOpen?.(task);
+                        }
                       }}
                       onKeyDown={(event) => {
-                        if (event.key === 'Escape' && open) {
+                        if (event.key === 'Enter' && task.status !== 'waiting') {
+                          event.preventDefault();
+                          setTipId(task.id);
+                        }
+                        if (event.key === 'Escape' && (open || tipId === task.id)) {
                           event.preventDefault();
                           setOpenId(null);
+                          setTipId(null);
+                          buttons.current[task.id]?.focus();
                         }
                       }}
                     >
@@ -88,15 +106,21 @@ export function AgentLanes({
                         <span className="text-slate-500">{formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}</span>
                       </span>
                     </button>
+                    {tipId === task.id && task.status !== 'waiting' ? (
+                      <div role="tooltip" className="mt-1 rounded-md border bg-white p-2 text-xs dark:border-slate-600 dark:bg-slate-800">
+                        {(task.summary ?? [task.title]).map((line) => <p key={line}>{line}</p>)}
+                      </div>
+                    ) : null}
                     {task.status === 'waiting' && open ? (
-                      <div role="dialog" aria-label={task.ask || 'Approval'} className="mt-1 rounded-md border bg-white p-2 text-xs">
+                      <div role="dialog" aria-label={task.ask || 'Approval'} className="mt-1 rounded-md border bg-white p-2 text-xs dark:border-slate-600 dark:bg-slate-800">
                         <p>{task.ask}</p>
                         <div className="mt-1 flex gap-1">
-                          <Button size="sm" autoFocus onClick={() => { onApprove?.(task); setOpenId(null); }}>Approve</Button>
-                          <Button size="sm" variant="secondary" onClick={() => { onReject?.(task); setOpenId(null); }}>Reject</Button>
+                          <Button size="sm" autoFocus onClick={() => { onApprove?.(task); setOpenId(null); buttons.current[task.id]?.focus(); }}>Approve</Button>
+                          <Button size="sm" variant="secondary" onClick={() => { onReject?.(task); setOpenId(null); buttons.current[task.id]?.focus(); }}>Reject</Button>
                         </div>
                       </div>
                     ) : null}
+                    {task.handoffTo ? <span className="sr-only">Hands off to {task.handoffTo}</span> : null}
                   </li>
                 );
               })}

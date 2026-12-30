@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../ui/button';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 
 export type SteerStep = { id: string; title: string; status?: 'done' | 'active' | 'pending'; duration?: number; notes?: { id: string; text: string }[] };
 export type SteerNote = { id: string; text: string };
@@ -34,6 +35,7 @@ export function AgentSteering({
 }) {
   const [draft, setDraft] = useState('');
   const [live, setLive] = useState('');
+  const reduced = usePrefersReducedMotion();
   const queueNote = () => {
     if (!draft.trim() || !onQueue) return;
     onQueue(draft.trim());
@@ -41,14 +43,14 @@ export function AgentSteering({
     setDraft('');
   };
   return (
-    <section className={cn('max-w-md min-w-0 rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section className={cn('max-w-[460px] min-w-0 rounded-2xl border bg-white p-4 max-[380px]:p-3 dark:border-slate-700 dark:bg-slate-900', className)}>
       <h2 className="font-semibold dark:text-slate-100">{title}</h2>
       {agent ? <p className="text-xs text-slate-500">{agent}</p> : null}
       <ol aria-label="Plan" className="mt-3 space-y-2">
         {steps.map((step) => (
-          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} className="rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100">
-            {step.title}
-            {step.notes?.map((note) => <div key={note.id} className="text-xs text-slate-500">{note.text}</div>)}
+          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} className={cn('rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100', step.status === 'active' && !reduced && 'animate-pulse')}>
+            <span>{step.status === 'done' ? <span>Done </span> : step.status === 'active' ? <span>Active </span> : null}{step.title}</span>
+            {step.notes?.map((note) => <div key={note.id} className={cn('text-xs text-slate-500', !reduced && 'transition-opacity duration-500')}>{note.text}</div>)}
           </li>
         ))}
       </ol>
@@ -71,10 +73,10 @@ export function AgentSteering({
             queueNote();
           }}
         >
-          <input
+          <textarea
             aria-label="Steer the agent"
             aria-describedby="steer-hint"
-            className="h-9 min-w-0 flex-1 rounded-md border px-3 text-sm"
+            className="min-h-9 min-w-0 flex-1 rounded-md border px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800"
             placeholder={placeholder}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -83,12 +85,18 @@ export function AgentSteering({
                 event.preventDefault();
                 setDraft('');
               }
+              if (event.key === 'Enter' && event.shiftKey) return;
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
                 if (!draft.trim()) return;
                 onInterrupt?.(draft.trim());
                 setLive(`Interrupted: ${draft.trim()}`);
                 setDraft('');
+                return;
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                queueNote();
               }
             }}
           />

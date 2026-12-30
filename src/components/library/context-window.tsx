@@ -24,6 +24,16 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
   const filled = Math.round((used / Math.max(1, limit)) * cells);
   const share = used / Math.max(1, limit);
   const [hot, setHot] = useState<string | null>(null);
+  const hotRange = (() => {
+    if (!hot) return null;
+    let cursor = 0;
+    for (const row of rows) {
+      const next = cursor + Math.round((row.tokens / Math.max(1, limit)) * cells);
+      if (row.name === hot) return { start: cursor, end: next };
+      cursor = next;
+    }
+    return null;
+  })();
   const [compacted, setCompacted] = useState(false);
   const [live, setLive] = useState(`${used.toLocaleString()} of ${limit.toLocaleString()} tokens used`);
   return (
@@ -32,11 +42,11 @@ export function ContextWindow({ parts, limit = 1, title = 'Shared context', mode
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {model ? <span className="text-xs text-slate-500">{model}</span> : null}
       </div>
-      <p className="mt-1 text-sm dark:text-slate-100" aria-hidden>{used.toLocaleString()} / {limit.toLocaleString()} tokens · {Math.round(share * 100)}%</p>
+      <p className="mt-1 text-sm dark:text-slate-100" aria-hidden>{hot ? `${hot}: ${rows.find((row) => row.name === hot)?.tokens.toLocaleString() ?? used.toLocaleString()}` : `${used.toLocaleString()} / ${limit.toLocaleString()} tokens · ${Math.round(share * 100)}%`}</p>
       <p className="sr-only">{used.toLocaleString()} of {limit.toLocaleString()} tokens used, {Math.round(share * 100)} percent</p>
       <div className="mt-2 grid grid-cols-12 gap-1" aria-hidden>
         {Array.from({ length: cells }, (_, index) => (
-          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100', hot && 'opacity-80')} />
+          <span key={index} className={cn('h-2 rounded-sm', index < filled ? (share >= warnAt ? 'bg-amber-500' : 'bg-sky-500') : 'bg-slate-100', hotRange && (index < hotRange.start || index >= hotRange.end) && 'opacity-30')} />
         ))}
       </div>
       <ul className="mt-3 space-y-1 text-sm">

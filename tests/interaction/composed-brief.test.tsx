@@ -13,6 +13,10 @@ import { TraceWaterfall } from '../../src/components/library/trace-waterfall';
 import { ToolCallCard } from '../../src/components/library/tool-call-card';
 import { AgentTree } from '../../src/components/agents/agent-tree';
 import { AgentSteering } from '../../src/components/agents/agent-steering';
+import { AgentLanes } from '../../src/components/agents/agent-lanes';
+import { AgentTimeSplit } from '../../src/components/library/agent-time-split';
+import { CollaborationStream } from '../../src/components/library/collaboration-stream';
+import { ContextWindow } from '../../src/components/library/context-window';
 import type { TreeAgent } from '../../src/lib/tree';
 
 const recapEvents = [
@@ -118,6 +122,58 @@ describe('composed components against the family brief', () => {
     expect(screen.getByRole('button', { name: 'Copy arguments' })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Steer the agent' }), 'Use Postgres 16{Enter}');
     expect(onQueue).toHaveBeenCalledWith('Use Postgres 16');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('textbox', { name: 'Steer the agent' })).toHaveValue('');
+  });
+
+  it('Agent Lanes names each block and opens a waiting decision that Escape closes', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    render(
+      <AgentLanes
+        now={20_000}
+        agents={[{ id: 'writer', name: 'Writer' }]}
+        tasks={[{ id: 'draft', agentId: 'writer', title: 'Draft the plans', status: 'waiting', start: 1_000, ask: 'Ship the copy?' }]}
+        onApprove={onApprove}
+      />,
+    );
+    const block = screen.getByRole('button', { name: /Writer, Draft the plans, Needs you/ });
+    expect(screen.getByRole('list', { name: 'Writer' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Ship the copy?' })).toBeInTheDocument();
+    block.focus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Agent Time Split shares add to 100 and each part is a named stop', () => {
+    render(<AgentTimeSplit title="Where the time went" slices={[{ id: 'work', label: 'Working', ms: 40 }, { id: 'wait', label: 'Waiting', ms: 35 }, { id: 'idle', label: 'Idle', ms: 25 }]} />);
+    const shares = screen.getAllByRole('button').map((button) => Number(button.textContent?.match(/(\d+)%/)?.[1] ?? 0));
+    expect(shares.reduce((sum, value) => sum + value, 0)).toBe(100);
+    expect(screen.getByRole('button', { name: /Working/ })).toBeInTheDocument();
+  });
+
+  it('Collaboration Stream tabs are one stop and messages are a log', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationStream
+        agents={[{ id: 'writer', name: 'Writer' }]}
+        messages={[{ id: 'm1', from: 'writer', to: 'you', text: 'Need a decision', kind: 'question' }]}
+      />,
+    );
+    expect(screen.getByRole('log', { name: 'Conversation log' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Conversation' })).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Agents' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Everyone' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', { name: 'Writer' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Needs you/)).toBeInTheDocument();
+  });
+
+  it('Context Window rolls the total to the hovered part', async () => {
+    const user = userEvent.setup();
+    render(<ContextWindow title="Shared context" limit={1000} parts={[{ id: 'files', name: 'Files', tokens: 200 }, { id: 'chat', name: 'Conversation', tokens: 300 }]} onCompact={() => undefined} />);
+    await user.hover(screen.getByRole('button', { name: /Files/ }));
+    expect(screen.getByText('Files: 200')).toBeInTheDocument();
   });
 
   it('Agent Tree marks the open resolve window and keeps a real dash', async () => {

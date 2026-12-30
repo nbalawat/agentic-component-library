@@ -25,10 +25,18 @@ export type CollaborationStreamProps = {
   children?: React.ReactNode;
 };
 
-export function CollaborationStream({ agents, messages, live, focusAgent, maxHeight = 360, title = 'Conversation', className, children }: CollaborationStreamProps) {
+export function CollaborationStream({ agents, messages, live, focusAgent, onFocusAgentChange, maxHeight = 360, title = 'Conversation', className, children }: CollaborationStreamProps) {
   const people = asRecords(agents).map((agent) => ({ id: text(agent.id, text(agent.name)), name: text(agent.name, text(agent.id, 'Agent')) }));
   const nameOf = (id: string) => people.find((agent) => agent.id === id)?.name ?? (id === 'you' ? 'You' : id);
-  const focus = typeof focusAgent === 'string' ? focusAgent : null;
+  const [innerFocus, setInnerFocus] = useState<string | null>(typeof focusAgent === 'string' ? focusAgent : null);
+  const focus = typeof focusAgent === 'string' ? focusAgent : innerFocus;
+  const tabs = [{ id: '', name: 'Everyone' }, ...people, { id: 'you', name: 'You' }];
+  const [tab, setTab] = useState(0);
+  const pickFocus = (id: string) => {
+    const next = id || null;
+    setInnerFocus(next);
+    if (typeof onFocusAgentChange === 'function') onFocusAgentChange(next);
+  };
   const visible = asRecords(messages).filter((message) => !focus || text(message.from) === focus || text(message.to) === focus);
   const [picked, setPicked] = useState<string | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -38,9 +46,35 @@ export function CollaborationStream({ agents, messages, live, focusAgent, maxHei
         <span className="font-medium dark:text-slate-100">{title}</span>
         {live ? <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Live</span> : null}
       </div>
+      <div
+        role="toolbar"
+        aria-label="Agents"
+        className="flex gap-1 overflow-x-auto border-b px-3 py-2"
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
+          event.preventDefault();
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : event.key === 'ArrowRight' ? Math.min(tabs.length - 1, tab + 1) : Math.max(0, tab - 1);
+          setTab(next);
+          pickFocus(tabs[next].id);
+          event.currentTarget.querySelectorAll<HTMLElement>('[aria-pressed]')[next]?.focus();
+        }}
+      >
+        {tabs.map((item, index) => (
+          <button
+            key={item.id || 'everyone'}
+            type="button"
+            aria-pressed={(focus ?? '') === item.id}
+            tabIndex={index === tab ? 0 : -1}
+            className={cn('shrink-0 rounded-full px-2 py-0.5 text-xs', (focus ?? '') === item.id ? 'bg-slate-900 text-white' : 'bg-slate-100 dark:bg-slate-800 dark:text-slate-100')}
+            onClick={() => { setTab(index); pickFocus(item.id); }}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
+      <div role="log" aria-label="Conversation log" aria-live={live ? 'polite' : undefined}>
       <ol
         aria-label="Conversation"
-        aria-live={live ? 'polite' : undefined}
         tabIndex={0}
         className="space-y-2 overflow-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
         style={{ maxHeight }}
@@ -86,6 +120,7 @@ export function CollaborationStream({ agents, messages, live, focusAgent, maxHei
           );
         })}
       </ol>
+      </div>
       {children}
     </div>
   );

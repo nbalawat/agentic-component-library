@@ -24,6 +24,19 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
     value: num(slice.ms, num(slice.value)),
   }));
   const total = list.reduce((sum, slice) => sum + slice.value, 0) || 1;
+  const shares = (() => {
+    const raw = list.map((slice) => (slice.value / total) * 100);
+    const floors = raw.map((value) => Math.floor(value));
+    let rest = 100 - floors.reduce((sum, value) => sum + value, 0);
+    const order = raw.map((value, index) => ({ index, frac: value - Math.floor(value) })).sort((a, b) => b.frac - a.frac);
+    const next = [...floors];
+    for (const item of order) {
+      if (rest <= 0) break;
+      next[item.index] += 1;
+      rest -= 1;
+    }
+    return next;
+  })();
   const count = Math.min(160, Math.max(12, ticks));
   const shown = (value: number) => (typeof formatDuration === 'function' ? String(formatDuration(value as never) ?? value) : `${value}`);
   const [hot, setHot] = useState<string | null>(null);
@@ -32,7 +45,7 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
     return Array.from({ length: n }, (_, tick) => ({ key: `${slice.id}-${tick}`, color: COLORS[index % COLORS.length], id: slice.id }));
   }).slice(0, count);
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} className={cn('@container rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
         <div className="flex items-center gap-2">
@@ -58,7 +71,7 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
               onMouseLeave={() => setHot(null)}
             >
               <span>{slice.name}</span>
-              <span className="text-slate-500">{shown(slice.value)} · {Math.round((slice.value / total) * 100)}%</span>
+              <span className="text-slate-500">{shown(slice.value)} · {shares[list.indexOf(slice)]}%</span>
             </button>
           </li>
         ))}

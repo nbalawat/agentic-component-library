@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
 import { asRecords, num, text } from './chart-data';
 import { usePrefersReducedMotion } from '../../lib/motion';
@@ -79,6 +79,16 @@ export function AgentRecap({
   const [busy, setBusy] = useState<string | null>(null);
   const [live, setLive] = useState('');
   const [hot, setHot] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState(reduced);
+  const undoButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  useEffect(() => {
+    if (reduced) {
+      setDrawn(true);
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => setDrawn(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [reduced]);
   const lanes: RecapKind[] = ['needs', 'failed', 'done'];
   const counts = {
     done: list.filter((event) => event.kind === 'done').length,
@@ -92,6 +102,7 @@ export function AgentRecap({
       await onAction?.(event, action);
       setActed((current) => ({ ...current, [event.id]: 'done' }));
       setLive(`${primaryLabel(event)}: ${event.title}`);
+      window.setTimeout(() => undoButtons.current[event.id]?.focus(), 0);
     } catch {
       setLive(`Could not finish ${event.title}`);
     } finally {
@@ -115,6 +126,10 @@ export function AgentRecap({
             fill="none"
             stroke="#94a3b8"
             strokeWidth="1.5"
+            pathLength={1}
+            strokeDasharray={1}
+            strokeDashoffset={drawn ? 0 : 1}
+            className={reduced ? undefined : 'transition-[stroke-dashoffset] duration-700'}
             points={list.map((event) => {
               const x = ((event.at - start) / (end - start)) * 100;
               const y = event.kind === 'failed' ? 8 : event.kind === 'needs' ? 14 : 22;
@@ -139,7 +154,7 @@ export function AgentRecap({
           );
         })}
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid gap-3 min-[640px]:grid-cols-3">
         {lanes.map((kind) => {
           const lane = list.filter((event) => event.kind === kind);
           const shown = lane.slice(0, limit);
@@ -166,6 +181,7 @@ export function AgentRecap({
                       {resolved ? (
                         <button
                           type="button"
+                          ref={(node) => { undoButtons.current[event.id] = node; }}
                           className="rounded-md border px-2 py-1 text-xs"
                           onClick={() => {
                             onUndo?.(event);

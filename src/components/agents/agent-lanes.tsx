@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Badge, statusTone } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { elapsedMs, useNow } from '../../lib/clock';
@@ -41,40 +42,58 @@ export function AgentLanes({
   const clock = useNow(now, tasks.some((task) => !task.end));
   const start = clock - span;
   const waiting = tasks.filter((task) => task.status === 'waiting').length;
+  const [openId, setOpenId] = useState<string | null>(tasks.find((task) => task.status === 'waiting')?.id ?? null);
   return (
-    <section className={cn('rounded-2xl border bg-white p-4', className)}>
+    <section className={cn('max-w-[760px] rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="mb-3 flex justify-between text-sm">
         <h2 className="font-semibold">{title}</h2>
         <span aria-live="polite">{waiting} need you</span>
       </div>
       <div className="space-y-3">
         {agents.map((agent) => (
-          <div key={agent.id} aria-label={agent.name} className="grid grid-cols-[140px_1fr] gap-3">
+          <div key={agent.id} className="grid grid-cols-[140px_1fr] gap-3 max-[520px]:grid-cols-[40px_1fr]">
             <div>
-              <div className="text-sm font-medium">{agent.name}</div>
-              <div className="text-xs text-slate-500">{agent.model}</div>
+              <div className="text-sm font-medium max-[520px]:sr-only">{agent.name}</div>
+              <div className="text-xs text-slate-500 max-[520px]:hidden">{agent.model}</div>
+              {!tasks.some((task) => task.agentId === agent.id && (task.status === 'running' || task.status === 'waiting')) ? (
+                <span className="text-xs text-slate-500">Idle</span>
+              ) : null}
             </div>
-            <ul className="relative min-h-12 rounded-lg bg-slate-50">
+            <ul aria-label={agent.name} className={cn('relative min-w-0 overflow-x-auto overflow-y-visible rounded-lg bg-slate-50', tasks.some((task) => task.agentId === agent.id && task.status === 'waiting') ? 'min-h-36' : 'min-h-12')}>
               {tasks.filter((task) => task.agentId === agent.id).map((task) => {
                 const left = Math.max(0, ((task.start - start) / span) * 100);
                 const width = Math.max(8, ((((task.end ?? clock) - task.start) / span) * 100));
+                const open = openId === task.id;
                 return (
-                  <li key={task.id} className="absolute top-2" style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}>
+                  <li key={task.id} className="absolute top-2 min-w-[9.5rem]" style={{ left: `${Math.min(left, 62)}%`, width: `${Math.min(Math.max(width, 28), 100 - Math.min(left, 62))}%` }}>
                     <button
                       type="button"
+                      aria-expanded={task.status === 'waiting' ? open : undefined}
+                      aria-label={`${agent.name}, ${task.title}, ${statusLabel(task.status)}, ${formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}`}
                       className="w-full rounded-md border bg-white px-2 py-1 text-left text-xs"
-                      onClick={() => (task.status === 'waiting' ? undefined : onOpen?.(task))}
+                      onClick={() => {
+                        if (task.status === 'waiting') setOpenId(open ? null : task.id);
+                        else onOpen?.(task);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && open) {
+                          event.preventDefault();
+                          setOpenId(null);
+                        }
+                      }}
                     >
                       <span className="block truncate">{task.title}</span>
-                      <Badge tone={statusTone(task.status)}>{statusLabel(task.status)}</Badge>
-                      <span className="ml-1 text-slate-500">{formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1">
+                        <Badge tone={statusTone(task.status)}>{statusLabel(task.status)}</Badge>
+                        <span className="text-slate-500">{formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}</span>
+                      </span>
                     </button>
-                    {task.status === 'waiting' ? (
+                    {task.status === 'waiting' && open ? (
                       <div role="dialog" aria-label={task.ask || 'Approval'} className="mt-1 rounded-md border bg-white p-2 text-xs">
                         <p>{task.ask}</p>
                         <div className="mt-1 flex gap-1">
-                          <Button size="sm" onClick={() => onApprove?.(task)}>Approve</Button>
-                          <Button size="sm" variant="secondary" onClick={() => onReject?.(task)}>Reject</Button>
+                          <Button size="sm" autoFocus onClick={() => { onApprove?.(task); setOpenId(null); }}>Approve</Button>
+                          <Button size="sm" variant="secondary" onClick={() => { onReject?.(task); setOpenId(null); }}>Reject</Button>
                         </div>
                       </div>
                     ) : null}

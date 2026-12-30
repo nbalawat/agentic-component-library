@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { asRecords, num, text } from './chart-data';
 
 export type AgentTimeSplitProps = {
   slices?: unknown[];
@@ -9,23 +9,62 @@ export type AgentTimeSplitProps = {
   title?: string;
   icon?: React.ReactNode;
   actionLabel?: ((...args: any[]) => void);
+  onAction?: () => void;
   formatDuration?: ((...args: any[]) => void);
   className?: string;
   children?: React.ReactNode;
 };
 
-export function AgentTimeSplit(props: AgentTimeSplitProps) {
+const COLORS = ['bg-sky-500', 'bg-violet-500', 'bg-pink-400', 'bg-amber-400', 'bg-slate-300'];
+
+export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks = 60, formatDuration, onAction, className, children }: AgentTimeSplitProps) {
+  const list = asRecords(slices).map((slice) => ({
+    id: text(slice.id, text(slice.label, text(slice.name))),
+    name: text(slice.label, text(slice.name, 'Slice')),
+    value: num(slice.ms, num(slice.value)),
+  }));
+  const total = list.reduce((sum, slice) => sum + slice.value, 0) || 1;
+  const count = Math.min(160, Math.max(12, ticks));
+  const shown = (value: number) => (typeof formatDuration === 'function' ? String(formatDuration(value as never) ?? value) : `${value}`);
+  const [hot, setHot] = useState<string | null>(null);
+  const marks = list.flatMap((slice, index) => {
+    const n = Math.max(slice.value ? 1 : 0, Math.round((slice.value / total) * count));
+    return Array.from({ length: n }, (_, tick) => ({ key: `${slice.id}-${tick}`, color: COLORS[index % COLORS.length], id: slice.id }));
+  }).slice(0, count);
   return (
-    <FamilyView
-      name="Agent Time Split"
-      slug="agent-time-split"
-      family="panel"
-      summary="Where an agent's time went \u2013 working, tool calls, waiting on you and idle \u2013 as a strip of thin ticks under the total, with every part's time and share below"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+      <div className="flex items-baseline justify-between">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <div className="flex items-center gap-2">
+          {live ? <span className="text-xs text-sky-700">Live</span> : null}
+          {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
+        </div>
+      </div>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{shown(list.reduce((sum, slice) => sum + slice.value, 0))}<span className="ml-1 text-sm font-normal text-slate-500">hours this week</span></p>
+      <div className="mt-3 flex h-8 items-end gap-px" aria-hidden>
+        {marks.map((mark) => (
+          <span key={mark.key} className={cn('w-full rounded-sm', mark.color, hot && hot !== mark.id && 'opacity-30', live && mark.id === list[0]?.id && 'animate-pulse')} style={{ height: '100%' }} />
+        ))}
+      </div>
+      <ul className="mt-3 space-y-1 text-sm">
+        {list.map((slice) => (
+          <li key={slice.id}>
+            <button
+              type="button"
+              className={cn('flex w-full justify-between rounded px-1', hot === slice.id && 'bg-slate-50')}
+              onFocus={() => setHot(slice.id)}
+              onBlur={() => setHot(null)}
+              onMouseEnter={() => setHot(slice.id)}
+              onMouseLeave={() => setHot(null)}
+            >
+              <span>{slice.name}</span>
+              <span className="text-slate-500">{shown(slice.value)} · {Math.round((slice.value / total) * 100)}%</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </section>
   );
 }
 

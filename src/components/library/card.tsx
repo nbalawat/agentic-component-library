@@ -1,1 +1,1 @@
-export { Card } from '../../ui/card';
+export { Card, CardHeader, CardContent, CardFooter } from '../../ui/card';

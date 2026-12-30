@@ -1,1 +1,1 @@
-export { Dialog, DialogHeader, DialogTitle, DialogContent } from '../../ui/dialog';
+export { Dialog, AlertDialog, DialogHeader, DialogTitle, DialogContent } from '../../ui/dialog';

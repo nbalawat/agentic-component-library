@@ -33,13 +33,20 @@ export function AgentSteering({
   className?: string;
 }) {
   const [draft, setDraft] = useState('');
+  const [live, setLive] = useState('');
+  const queueNote = () => {
+    if (!draft.trim() || !onQueue) return;
+    onQueue(draft.trim());
+    setLive(`Queued: ${draft.trim()}`);
+    setDraft('');
+  };
   return (
-    <section className={cn('max-w-md rounded-2xl border bg-white p-4', className)}>
-      <h2 className="font-semibold">{title}</h2>
+    <section className={cn('max-w-md min-w-0 rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+      <h2 className="font-semibold dark:text-slate-100">{title}</h2>
       {agent ? <p className="text-xs text-slate-500">{agent}</p> : null}
       <ol aria-label="Plan" className="mt-3 space-y-2">
         {steps.map((step) => (
-          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} className="rounded-lg border p-2 text-sm">
+          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} className="rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100">
             {step.title}
             {step.notes?.map((note) => <div key={note.id} className="text-xs text-slate-500">{note.text}</div>)}
           </li>
@@ -50,30 +57,50 @@ export function AgentSteering({
           <li key={note.id} className="flex items-center justify-between text-sm">
             <span>{note.text}</span>
             <span className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => onInterrupt?.(note.text, note.id)}>Now</Button>
+              <Button size="sm" variant="ghost" onClick={() => { onInterrupt?.(note.text, note.id); setLive(`Applied now: ${note.text}`); }}>Now</Button>
               <Button size="sm" variant="ghost" aria-label={`Remove ${note.text}`} onClick={() => onRemove?.(note.id)}>✕</Button>
             </span>
           </li>
         ))}
       </ul>
-      {status !== 'done' ? (
+      {status !== 'done' && onQueue ? (
         <form
-          className="mt-3 flex gap-2"
+          className="mt-3 flex min-w-0 flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!draft.trim()) return;
-            onQueue?.(draft.trim());
-            setDraft('');
+            queueNote();
           }}
         >
-          <input aria-label="Steer the agent" className="h-9 flex-1 rounded-md border px-3 text-sm" placeholder={placeholder} value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <Button type="submit">Queue</Button>
+          <input
+            aria-label="Steer the agent"
+            aria-describedby="steer-hint"
+            className="h-9 min-w-0 flex-1 rounded-md border px-3 text-sm"
+            placeholder={placeholder}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setDraft('');
+              }
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                if (!draft.trim()) return;
+                onInterrupt?.(draft.trim());
+                setLive(`Interrupted: ${draft.trim()}`);
+                setDraft('');
+              }
+            }}
+          />
+          <Button type="submit" className="shrink-0" aria-label="Queue for the next step">Queue</Button>
         </form>
       ) : null}
+      <p id="steer-hint" className="mt-1 text-xs text-slate-500">Enter queues the note. Ctrl+Enter applies it now. Escape clears the field.</p>
       <div className="mt-2">
-        {status === 'running' && onPause ? <Button variant="secondary" onClick={onPause}>Pause</Button> : null}
-        {status === 'paused' && onResume ? <Button variant="secondary" onClick={onResume}>Resume</Button> : null}
+        {status === 'running' && onPause ? <Button variant="secondary" aria-label="Pause" onClick={onPause}>Pause</Button> : null}
+        {status === 'paused' && onResume ? <Button variant="secondary" aria-label="Resume" onClick={onResume}>Resume</Button> : null}
       </div>
+      <p className="sr-only" aria-live="polite">{live}</p>
     </section>
   );
 }

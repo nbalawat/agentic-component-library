@@ -1,9 +1,10 @@
 import React from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { text } from './chart-data';
 
 export type RunTransitProps = {
   from?: unknown;
+  to?: unknown;
   progress?: number;
   eta?: number;
   took?: number;
@@ -12,22 +13,50 @@ export type RunTransitProps = {
   title?: string;
   icon?: React.ReactNode;
   actionLabel?: ((...args: any[]) => void);
+  onAction?: () => void;
   className?: string;
   children?: React.ReactNode;
 };
 
-export function RunTransit(props: RunTransitProps) {
+function place(value: unknown, fallback: string) {
+  if (typeof value === 'string' && value) return { name: value, detail: '' };
+  if (value && typeof value === 'object') {
+    const record = value as { name?: string; code?: string; label?: string };
+    return { name: text(record.code, text(record.name, fallback)), detail: text(record.label) };
+  }
+  return { name: fallback, detail: '' };
+}
+
+export function RunTransit({ from, to, progress = 0, eta, took, status = 'running', agent, title = 'Run Transit', onAction, className, children }: RunTransitProps) {
+  const ratio = Math.min(1, Math.max(0, progress));
+  const origin = place(from, 'Queued');
+  const dest = place(to, 'Done');
+  const who = agent && typeof agent === 'object' ? text((agent as { name?: string }).name, 'Agent') : 'Agent';
+  const left = status === 'done' && took ? `Took ${Math.round(took / 1000)}s` : eta ? `ETA ${Math.round(eta / 1000)}s` : status;
   return (
-    <FamilyView
-      name="Run Transit"
-      slug="run-transit"
-      family="panel"
-      summary="An agent carrying a job from one place to another like a flight on its way \u2013 where it comes from, where it goes, the time left and a bar its pixel mark rides on"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+        <span className="min-w-0 truncate" title={origin.name}>{origin.name}{origin.detail ? <span className="block text-xs text-slate-500">{origin.detail}</span> : null}</span>
+        <span className="capitalize text-slate-500">{left}</span>
+        <span className="min-w-0 truncate text-right" title={dest.name}>{dest.name}{dest.detail ? <span className="block text-xs text-slate-500">{dest.detail}</span> : null}</span>
+      </div>
+      <div
+        className="relative mt-3 h-2 rounded-full bg-slate-100"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(ratio * 100)}
+        aria-label={`${who} carrying ${title} from ${origin.name} to ${dest.name}, ${Math.round(ratio * 100)}%${eta ? `, ${Math.round(eta / 1000)}s left` : ''}`}
+      >
+        <span className={cn('absolute inset-y-0 left-0 rounded-full', status === 'failed' ? 'bg-rose-500' : 'bg-sky-500')} style={{ width: `${ratio * 100}%` }} />
+        <span className="absolute -top-1.5 h-5 w-5 rounded-sm bg-sky-600" style={{ left: `calc(${ratio * 100}% - 10px)` }} aria-hidden />
+      </div>
+      {children}
+    </section>
   );
 }
 

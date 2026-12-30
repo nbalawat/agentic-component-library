@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { asRecords, text } from './chart-data';
 
 export type CollaborationStreamProps = {
   agents?: unknown[];
@@ -25,18 +25,69 @@ export type CollaborationStreamProps = {
   children?: React.ReactNode;
 };
 
-export function CollaborationStream(props: CollaborationStreamProps) {
+export function CollaborationStream({ agents, messages, live, focusAgent, maxHeight = 360, title = 'Conversation', className, children }: CollaborationStreamProps) {
+  const people = asRecords(agents).map((agent) => ({ id: text(agent.id, text(agent.name)), name: text(agent.name, text(agent.id, 'Agent')) }));
+  const nameOf = (id: string) => people.find((agent) => agent.id === id)?.name ?? (id === 'you' ? 'You' : id);
+  const focus = typeof focusAgent === 'string' ? focusAgent : null;
+  const visible = asRecords(messages).filter((message) => !focus || text(message.from) === focus || text(message.to) === focus);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
   return (
-    <FamilyView
-      name="Collaboration Stream"
-      slug="collaboration-stream"
-      family="list"
-      summary="What agents actually say to each other \u2013 a quiet chat showing who each message is from and for, handoffs and questions for you tagged, files as chips and a composer with @"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <div className={cn('rounded-xl border bg-white dark:border-slate-700 dark:bg-slate-900', className)}>
+      <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
+        <span className="font-medium dark:text-slate-100">{title}</span>
+        {live ? <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-700">Live</span> : null}
+      </div>
+      <ol
+        aria-label="Conversation"
+        aria-live={live ? 'polite' : undefined}
+        tabIndex={0}
+        className="space-y-2 overflow-auto p-3 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        style={{ maxHeight }}
+        onKeyDown={(event) => {
+          if (!visible.length) return;
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            setCursor(event.key === 'Home' ? 0 : event.key === 'End' ? visible.length - 1 : event.key === 'ArrowDown' ? Math.min(visible.length - 1, cursor + 1) : Math.max(0, cursor - 1));
+          }
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            const id = text(visible[cursor]?.id, String(cursor));
+            setPicked(picked === id ? null : id);
+          }
+          if (event.key === 'Escape') setPicked(null);
+        }}
+      >
+        {visible.map((message, index) => {
+          const from = text(message.from, 'agent');
+          const mine = from === 'you';
+          const id = text(message.id, String(index));
+          const when = typeof message.at === 'number' ? new Date(message.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          const kind = text(message.kind);
+          return (
+            <li key={id} className={cn('flex', mine ? 'justify-end' : 'justify-start', focus && text(message.from) !== focus && text(message.to) !== focus && 'opacity-40')}>
+              <button
+                type="button"
+                aria-label={`${nameOf(from)}${message.to ? ` to ${nameOf(text(message.to))}` : ''}${when ? `, ${when}` : ''}: ${text(message.text)}`}
+                aria-pressed={picked === id}
+                tabIndex={index === cursor ? 0 : -1}
+                className={cn('max-w-[85%] rounded-2xl px-3 py-2 text-left text-sm', mine ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100', index === cursor && 'ring-2 ring-sky-500')}
+                onClick={() => { setCursor(index); setPicked(picked === id ? null : id); }}
+              >
+                <p className={cn('text-[11px]', mine ? 'text-slate-300' : 'text-slate-500')}>
+                  {nameOf(from)}{message.to ? ` to ${nameOf(text(message.to))}` : ''}{when ? ` · ${when}` : ''}
+                  {kind === 'handoff' ? ' · Handoff' : ''}
+                  {kind === 'question' ? ' · Needs you' : ''}
+                </p>
+                <p>{text(message.text)}</p>
+                {picked === id && message.details ? <p className="mt-1 text-xs opacity-80">{String(message.details)}</p> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {children}
+    </div>
   );
 }
 

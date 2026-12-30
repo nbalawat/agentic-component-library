@@ -1,0 +1,156 @@
+import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '../components/library/avatar';
+import { Card } from '../components/library/card';
+import { EmptyState } from '../components/library/empty-state';
+import { usePrefersReducedMotion } from '../lib/motion';
+import { cn } from '../lib/cn';
+import { inertProps } from './shared';
+
+export type Testimonial = {
+  quote: string;
+  name: string;
+  role?: string;
+  company?: string;
+  avatar?: string;
+  rating?: number;
+  verified?: boolean;
+};
+
+export type TestimonialWallProps = {
+  items: Testimonial[];
+  columns?: 1 | 2 | 3;
+  speed?: number;
+  pauseOnHover?: boolean;
+  label?: string;
+  className?: string;
+};
+
+function QuoteCard({ item, hidden, onFocus, onBlur }: { item: Testimonial; hidden?: boolean; onFocus?: () => void; onBlur?: () => void }) {
+  return (
+    <Card className="p-4 transition hover:-translate-y-0.5 hover:shadow-md" aria-hidden={hidden || undefined} {...inertProps(Boolean(hidden))}>
+      <figure tabIndex={hidden ? -1 : 0} onFocus={onFocus} onBlur={onBlur}>
+        <blockquote className="text-sm">{item.quote}</blockquote>
+        <figcaption className="mt-3 flex items-center gap-2">
+          <Avatar name={item.name} src={item.avatar} size={28} />
+          <span>
+            <span className="block text-sm font-medium">{item.name}{item.verified ? <span className="ml-1 text-xs text-slate-500">Verified customer</span> : null}</span>
+            <span className="block text-xs text-slate-500">{[item.role, item.company].filter(Boolean).join(', ')}</span>
+            {item.rating ? <span className="block text-xs" aria-label={`Rated ${item.rating} out of 5`}>{'★'.repeat(item.rating)}</span> : null}
+          </span>
+        </figcaption>
+      </figure>
+    </Card>
+  );
+}
+
+function WallColumn({
+  items,
+  speed,
+  reverse,
+  pauseOnHover,
+}: {
+  items: Testimonial[];
+  speed: number;
+  reverse: boolean;
+  pauseOnHover: boolean;
+}) {
+  const track = useRef<HTMLDivElement>(null);
+  const offset = useRef(reverse ? 40 : 0);
+  const velocity = useRef(reverse ? -speed : speed);
+  const target = useRef(reverse ? -speed : speed);
+  const hover = useRef(false);
+  const drag = useRef<{ y: number; start: number } | null>(null);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const node = track.current;
+    if (!node) return;
+    let frame = 0;
+    let last = performance.now();
+    let visible = true;
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+    });
+    observer?.observe(node);
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const height = node.scrollHeight / 2 || 1;
+      if (visible && !drag.current) {
+        velocity.current += (target.current - velocity.current) * Math.min(1, dt * 6);
+        offset.current += velocity.current * dt;
+      }
+      offset.current = ((offset.current % height) + height) % height;
+      node.style.transform = `translateY(${-offset.current}px)`;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const setStop = (stop: boolean) => {
+    hover.current = stop;
+    setPaused(stop);
+    target.current = stop ? 0 : reverse ? -speed : speed;
+  };
+
+  return (
+    <div
+      className="relative h-[420px] overflow-hidden"
+      style={{ maskImage: 'linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)' }}
+      onMouseEnter={() => {
+        if (pauseOnHover) setStop(true);
+      }}
+      onMouseLeave={() => setStop(false)}
+      onPointerDown={(event) => {
+        drag.current = { y: event.clientY, start: offset.current };
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        target.current = 0;
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        offset.current = drag.current.start - (event.clientY - drag.current.y);
+      }}
+      onPointerUp={() => {
+        if (!drag.current) return;
+        drag.current = null;
+        target.current = hover.current ? 0 : reverse ? -speed : speed;
+      }}
+    >
+      <div ref={track} className={cn('space-y-3 will-change-transform', paused && 'opacity-100')} >
+        {items.map((item) => (
+          <QuoteCard key={item.name + item.quote} item={item} onFocus={() => setStop(true)} onBlur={() => setStop(false)} />
+        ))}
+        {items.map((item) => <QuoteCard key={`${item.name}-copy`} item={item} hidden />)}
+      </div>
+    </div>
+  );
+}
+
+export function TestimonialWall({ items, columns = 3, speed = 28, pauseOnHover = true, label = 'What customers say', className }: TestimonialWallProps) {
+  const reduced = usePrefersReducedMotion();
+  if (!items.length) return <EmptyState title="No quotes yet" />;
+  const count = Math.min(columns, items.length);
+  const cols = Array.from({ length: count }, (_, index) => items.filter((_, itemIndex) => itemIndex % count === index));
+
+  return (
+    <section
+      aria-label={label}
+      data-reduced-motion={reduced ? 'true' : 'false'}
+      className={cn('grid gap-3', count === 1 ? 'grid-cols-1' : count === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3', className)}
+    >
+      {cols.map((col, index) =>
+        reduced ? (
+          <div key={index} className="space-y-3">
+            {col.map((item) => <QuoteCard key={item.name + item.quote} item={item} />)}
+          </div>
+        ) : (
+          <WallColumn key={index} items={col} speed={speed * (index % 2 === 0 ? 1 : 0.85)} reverse={index % 2 === 1} pauseOnHover={pauseOnHover} />
+        ),
+      )}
+    </section>
+  );
+}

@@ -1,13 +1,29 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { asRecords, num, text } from './chart-data';
+import { usePrefersReducedMotion } from '../../lib/motion';
+
+export type RecapKind = 'needs' | 'failed' | 'done';
+
+export type RecapEvent = {
+  id: string;
+  at: number;
+  kind: RecapKind;
+  title: string;
+  detail?: string;
+  count?: number;
+  action?: string;
+  doneLabel?: string;
+};
 
 export type AgentRecapProps = {
   events?: unknown[];
   kind?: string;
   since?: unknown;
-  onAction?: unknown;
-  onUndo?: ((...args: any[]) => void);
+  until?: unknown;
+  onAction?: (event: RecapEvent, action: 'primary' | 'review') => void | Promise<unknown>;
+  onUndo?: (event: RecapEvent) => void;
+  onRedo?: (event: RecapEvent) => void;
   limit?: number;
   replay?: number;
   title?: string;
@@ -16,18 +32,198 @@ export type AgentRecapProps = {
   children?: React.ReactNode;
 };
 
-export function AgentRecap(props: AgentRecapProps) {
+function parseEvents(events: unknown[] | undefined): RecapEvent[] {
+  return asRecords(events).map((event, index) => ({
+    id: text(event.id, String(index)),
+    at: num(event.at, Date.now()),
+    kind: (text(event.kind, 'done') as RecapKind) || 'done',
+    title: text(event.title, text(event.name, 'Event')),
+    detail: text(event.detail) || undefined,
+    count: Number.isFinite(event.count) ? Number(event.count) : undefined,
+    action: text(event.action) || undefined,
+    doneLabel: text(event.doneLabel) || undefined,
+  }));
+}
+
+function laneLabel(kind: RecapKind) {
+  if (kind === 'needs') return 'Needs you';
+  if (kind === 'failed') return 'Failed';
+  return 'Done';
+}
+
+function primaryLabel(event: RecapEvent) {
+  if (event.action) return event.action;
+  if (event.kind === 'needs') return 'Approve';
+  if (event.kind === 'failed') return 'Retry';
+  return 'Undo';
+}
+
+export function AgentRecap({
+  events,
+  since,
+  until,
+  onAction,
+  onUndo,
+  onRedo,
+  limit = 3,
+  title = 'Since you looked',
+  locale,
+  className,
+  children,
+}: AgentRecapProps) {
+  const reduced = usePrefersReducedMotion();
+  const list = useMemo(() => parseEvents(events).sort((a, b) => a.at - b.at), [events]);
+  const start = typeof since === 'number' ? since : Date.now() - 45 * 60_000;
+  const end = typeof until === 'number' ? until : Math.max(start + 1, ...list.map((event) => event.at), Date.now());
+  const [acted, setActed] = useState<Record<string, 'done' | 'undone'>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [live, setLive] = useState('');
+  const [hot, setHot] = useState<string | null>(null);
+  const lanes: RecapKind[] = ['needs', 'failed', 'done'];
+  const counts = {
+    done: list.filter((event) => event.kind === 'done').length,
+    needs: list.filter((event) => event.kind === 'needs').length,
+    failed: list.filter((event) => event.kind === 'failed').length,
+  };
+
+  const run = async (event: RecapEvent, action: 'primary' | 'review') => {
+    setBusy(event.id);
+    try {
+      await onAction?.(event, action);
+      setActed((current) => ({ ...current, [event.id]: 'done' }));
+      setLive(`${primaryLabel(event)}: ${event.title}`);
+    } catch {
+      setLive(`Could not finish ${event.title}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
-    <FamilyView
-      name="Agent Recap"
-      slug="agent-recap"
-      family="list"
-      summary="What the agents did while you were away \u2013 the night as a small chart with a peak per event, then a board of what needs you, what failed and what's done, acted on right on the card"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-medium dark:text-slate-100">{title}</h3>
+        <p className="text-sm text-slate-500">
+          Since <time dateTime={new Date(start).toISOString()}>{new Date(start).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</time>
+        </p>
+      </div>
+      <p className="mt-1 text-sm dark:text-slate-100">{counts.done} done · {counts.needs} need you · {counts.failed} failed</p>
+      <div className="relative mt-3 h-16" aria-hidden>
+        <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          <polyline
+            fill="none"
+            stroke="#94a3b8"
+            strokeWidth="1.5"
+            points={list.map((event) => {
+              const x = ((event.at - start) / (end - start)) * 100;
+              const y = event.kind === 'failed' ? 8 : event.kind === 'needs' ? 14 : 22;
+              return `${x},${y}`;
+            }).join(' ')}
+          />
+        </svg>
+        {list.map((event) => {
+          const left = ((event.at - start) / (end - start)) * 100;
+          return (
+            <span
+              key={event.id}
+              title={event.title}
+              className={cn(
+                'absolute bottom-0 w-2 rounded-t',
+                event.kind === 'failed' ? 'bg-rose-400' : event.kind === 'needs' ? 'bg-amber-400' : 'bg-emerald-400',
+                hot === event.id && 'ring-2 ring-slate-900',
+                !reduced && 'transition',
+              )}
+              style={{ left: `${Math.min(98, Math.max(0, left))}%`, height: event.kind === 'failed' ? '70%' : event.kind === 'needs' ? '55%' : '40%' }}
+            />
+          );
+        })}
+      </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {lanes.map((kind) => {
+          const lane = list.filter((event) => event.kind === kind);
+          const shown = lane.slice(0, limit);
+          return (
+            <section key={kind} aria-label={`${laneLabel(kind)} ${lane.length}`} className="space-y-2">
+              <h4 className="text-sm font-medium">{laneLabel(kind)} {lane.length}</h4>
+              {shown.length ? shown.map((event) => {
+                const resolved = acted[event.id] === 'done';
+                return (
+                  <article
+                    key={event.id}
+                    className={cn('flex min-h-28 flex-col rounded-lg border p-3', hot === event.id && 'bg-slate-50')}
+                    onMouseEnter={() => setHot(event.id)}
+                    onMouseLeave={() => setHot(null)}
+                    onFocus={() => setHot(event.id)}
+                    onBlur={() => setHot(null)}
+                  >
+                    <p className="text-sm font-medium">{event.title}</p>
+                    {event.detail ? <p className="mt-1 text-xs text-slate-500">{event.detail}</p> : null}
+                    <p className="mt-1 text-xs text-slate-500">
+                      <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</time>
+                    </p>
+                    <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                      {resolved ? (
+                        <button
+                          type="button"
+                          className="rounded-md border px-2 py-1 text-xs"
+                          onClick={() => {
+                            onUndo?.(event);
+                            setActed((current) => ({ ...current, [event.id]: 'undone' }));
+                            setLive(`Undid ${event.title}`);
+                          }}
+                        >
+                          Undo: {event.title}
+                        </button>
+                      ) : (
+                        <>
+                          {event.kind === 'needs' ? (
+                            <button type="button" className="rounded-md border px-2 py-1 text-xs dark:border-slate-600 dark:text-slate-100" onClick={() => run(event, 'review')}>
+                              Review: {event.title}
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="rounded-md bg-slate-900 px-2 py-1 text-xs text-white dark:bg-slate-100 dark:text-slate-900"
+                            disabled={busy === event.id}
+                            onClick={() => {
+                              if (event.kind === 'done') {
+                                onUndo?.(event);
+                                setActed((current) => ({ ...current, [event.id]: 'done' }));
+                                setLive(`Undo: ${event.title}`);
+                                return;
+                              }
+                              void run(event, 'primary');
+                            }}
+                          >
+                            {busy === event.id ? 'Working' : `${primaryLabel(event)}: ${event.title}`}
+                          </button>
+                        </>
+                      )}
+                      {acted[event.id] === 'undone' ? (
+                        <button
+                          type="button"
+                          className="rounded-md border px-2 py-1 text-xs"
+                          onClick={() => {
+                            onRedo?.(event);
+                            setActed((current) => ({ ...current, [event.id]: 'done' }));
+                            setLive(`Redid ${event.title}`);
+                          }}
+                        >
+                          Redo: {event.title}
+                        </button>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              }) : <p className="text-sm text-slate-500">Nothing in this lane.</p>}
+            </section>
+          );
+        })}
+      </div>
+      <p className="sr-only" aria-live="polite">{live}</p>
+      {children}
+    </section>
   );
 }
 

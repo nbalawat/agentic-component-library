@@ -81,7 +81,7 @@ async function openScreens(page: import('@playwright/test').Page) {
 test('opens all 69 screens from the gallery', async ({ page }) => {
   await openScreens(page);
   for (const name of SCREEN_NAMES) {
-    await page.getByRole('button', { name, exact: true }).click();
+    await page.locator('aside').getByRole('button', { name, exact: true }).click();
     await expect(page.locator('main > h1')).toHaveText(name);
     await expect(page.locator('[data-screen]')).toBeVisible();
   }

@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentLanes } from '../components/agents/agent-lanes';
 import { AgentBoard } from '../components/library/agent-board';
-import { AgentFleet } from '../components/library/agent-fleet';
 import { AgentOrgChart } from '../components/library/agent-org-chart';
 import { AgentRoadmap } from '../components/library/agent-roadmap';
 import { AutonomyDial } from '../components/library/autonomy-dial';
@@ -18,6 +17,7 @@ import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { cn } from '../lib/cn';
 import { formatCost, statusLabel } from '../lib/format';
+import { usePrefersReducedMotion } from '../lib/motion';
 import { ScreenEmpty, ScreenFrame, ScreenLoading } from './frame';
 import { activityItems, agents, laneAgents, laneTasks, runRoot } from './fixtures';
 import type { ActivityItem, ScreenBaseProps } from './types';
@@ -239,86 +239,275 @@ export function AgentActivityScreen({
   );
 }
 
-export function AgentAgentsScreen(base: ScreenBaseProps) {
-  const [roster, setRoster] = useState(agents);
-  const [open, setOpen] = useState(roster[0]?.id);
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+const AGENT_NAV = ['Thread', 'Inbox 2', 'Agents', 'Tasks', 'Memory', 'Skills', 'Workspace', 'Schedules', 'Activity', 'Usage', 'Permissions', 'Settings'];
+const AGENT_MODELS = [
+  { name: 'Opus 5.5', maker: 'Claude' },
+  { name: 'Sonnet 5.5', maker: 'Claude' },
+  { name: 'GPT-6 mini', maker: 'GPT' },
+  { name: 'Gemini 3.8 Pro', maker: 'Gemini' },
+  { name: 'Grok 5', maker: 'Grok' },
+] as const;
+type AgentCard = {
+  id: string;
+  name: string;
+  role: string;
+  color: string;
+  model: string;
+  status: 'working' | 'idle' | 'paused';
+  doing?: string;
+  lastRun?: string;
+  runs: number;
+  cost: number;
+  daily?: number[];
+  owner?: string;
+  instructions?: string;
+  skills?: string[];
+  apps?: string[];
+  recent?: { title: string; state: string; at: string }[];
+};
+const AGENT_TEAM: AgentCard[] = [
+  { id: 'builder', name: 'Builder', role: 'Writes and ships code', color: '#2563eb', model: 'Opus 5.5', status: 'working', doing: 'Checking 48,210 rows', runs: 38, cost: 46.2, daily: [4, 6, 5, 8, 7, 5, 3], owner: 'Alex Morgan', instructions: 'You work in the Fieldwork monorepo. Keep pull requests small, write tests first and never deploy to production without a person approving it. When a migration touches user data, do a dry run on staging first and post the result.', skills: ['Code review', 'Release notes', 'Spreadsheet analysis'], apps: ['GitHub', 'Linear', 'Slack'], recent: [{ title: 'Migrate users table', state: 'now', at: 'now' }, { title: 'Fix flaky checkout test', state: 'done', at: '3 hours ago' }, { title: 'Billing webhooks', state: 'done', at: 'yesterday' }] },
+  { id: 'reviewer', name: 'Reviewer', role: 'Reviews pull requests', color: '#7c3aed', model: 'Sonnet 5.5', status: 'working', doing: 'Review PR #482', runs: 64, cost: 22, daily: [8, 9, 7, 10, 11, 9, 10], owner: 'Alex Morgan', instructions: 'Review every pull request for tests, small diffs and a clear title.', skills: ['Code review'], apps: ['GitHub', 'Linear'], recent: [{ title: 'Review PR #482', state: 'now', at: 'now' }] },
+  { id: 'writer', name: 'Writer', role: 'Drafts posts, emails and notes', color: '#0f766e', model: 'Sonnet 5.5', status: 'working', doing: 'Draft the memo', runs: 27, cost: 12, daily: [3, 4, 2, 5, 4, 6, 3], owner: 'Alex Morgan', instructions: 'Write in the Fieldwork voice. Keep posts short.', skills: ['Release notes'], apps: ['Slack', 'Notion', 'Linear'], recent: [{ title: 'Draft the memo', state: 'now', at: 'now' }] },
+  { id: 'ops', name: 'Ops', role: 'Keeps data and tools tidy', color: '#b45309', model: 'GPT-6 mini', status: 'idle', lastRun: '2 hours ago', runs: 112, cost: 9, daily: [14, 16, 15, 18, 17, 16, 16], owner: 'Alex Morgan', instructions: 'Keep tools and data tidy. Ask before deleting anything.', skills: ['Spreadsheet analysis'], apps: ['GitHub', 'Linear', 'Slack'], recent: [{ title: 'Clean stale branches', state: 'done', at: '2 hours ago' }] },
+  { id: 'research', name: 'Researcher', role: 'Reads widely, writes cited briefs', color: '#be185d', model: 'Gemini 3.8 Pro', status: 'idle', lastRun: 'yesterday', runs: 9, cost: 32, daily: [1, 2, 1, 0, 2, 2, 1], owner: 'Alex Morgan', instructions: 'Cite every source. Do not invent numbers.', skills: ['Spreadsheet analysis'], apps: ['Notion', 'Slack'], recent: [{ title: 'Compare competitors', state: 'done', at: 'yesterday' }] },
+  { id: 'support', name: 'Support', role: 'Answers customer questions', color: '#334155', model: 'Grok 5', status: 'paused', lastRun: '4 days ago', runs: 0, cost: 0, daily: [0, 0, 0, 0, 0, 0, 0], owner: 'Alex Morgan', instructions: 'Answer from the help center. Escalate billing disputes.', skills: ['Cite sources'], apps: ['Slack', 'Linear'], recent: [] },
+];
+
+function agentStatusLabel(status: AgentCard['status']) {
+  return status === 'working' ? 'Working' : status === 'idle' ? 'Idle' : 'Paused';
+}
+
+function PixelMark({ name, color, twinkle }: { name: string; color: string; twinkle?: boolean }) {
+  const cells = Array.from({ length: 9 }, (_, index) => (name.charCodeAt(index % name.length) + index) % 3 !== 0);
+  return (
+    <span className={cn('grid h-8 w-8 grid-cols-3 gap-0.5 rounded-md p-1', twinkle && 'motion-safe:animate-pulse')} style={{ background: `${color}22` }} aria-hidden>
+      {cells.map((on, index) => <span key={index} className="rounded-[1px]" style={{ background: on ? color : 'transparent' }} />)}
+    </span>
+  );
+}
+
+export function AgentAgentsScreen({
+  agents: agentsProp = AGENT_TEAM,
+  defaultView = 'grid',
+  defaultOpen = 'builder',
+  onPause,
+  onMessage,
+  onCreate,
+  loading,
+  empty,
+  ...base
+}: ScreenBaseProps & {
+  agents?: AgentCard[];
+  defaultView?: 'grid' | 'list';
+  defaultOpen?: string | null;
+  onPause?: (agent: AgentCard, paused: boolean) => void;
+  onMessage?: (agent: AgentCard) => void;
+  onCreate?: (agent: AgentCard) => void;
+}) {
+  const reduced = usePrefersReducedMotion();
+  const [roster, setRoster] = useState(empty ? [] : agentsProp);
+  const [open, setOpen] = useState<string | null>(defaultOpen);
+  const [view, setView] = useState<'grid' | 'list'>(defaultView);
+  const [tab, setTab] = useState<'all' | 'working' | 'idle' | 'paused'>('all');
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
-  const current = roster.find((agent) => agent.id === open);
-  const index = Math.max(0, roster.findIndex((agent) => agent.id === open));
+  const [model, setModel] = useState<(typeof AGENT_MODELS)[number]['name']>('Sonnet 5.5');
+  const [fresh, setFresh] = useState<string | null>(null);
+  const newRef = useRef<HTMLButtonElement | null>(null);
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const visible = roster.filter((agent) => tab === 'all' || agent.status === tab);
+  const current = roster.find((agent) => agent.id === open) ?? null;
+  const index = Math.max(0, visible.findIndex((agent) => agent.id === open));
+  const counts = {
+    working: roster.filter((agent) => agent.status === 'working').length,
+    idle: roster.filter((agent) => agent.status === 'idle').length,
+    paused: roster.filter((agent) => agent.status === 'paused').length,
+  };
+  useEffect(() => {
+    if (creating) nameRef.current?.focus();
+  }, [creating]);
+  const create = () => {
+    if (!draft.trim()) return;
+    const agent: AgentCard = { id: `agent-${roster.length + 1}`, name: draft.trim(), role: 'New agent', color: '#2563eb', model, status: 'idle', lastRun: 'just now', runs: 0, cost: 0, daily: [0, 0, 0, 0, 0, 0, 0], owner: 'Alex Morgan', apps: [], skills: [], recent: [] };
+    setRoster((list) => [...list, agent]);
+    setOpen(agent.id);
+    setFresh(agent.id);
+    setDraft('');
+    setCreating(false);
+    onCreate?.(agent);
+    newRef.current?.focus();
+  };
+  if (loading) {
+    return (
+      <ScreenFrame title="Agents" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={AGENT_NAV} active="Agents">
+        <div role="status" aria-busy="true" aria-label="Loading agents" className="mx-auto grid max-w-[720px] gap-3 md:grid-cols-2">
+          {Array.from({ length: 6 }, (_, item) => <div key={item} className="h-28 rounded-2xl bg-slate-100" />)}
+        </div>
+      </ScreenFrame>
+    );
+  }
+  if (empty && roster.length === 0 && !creating) {
+    return (
+      <ScreenFrame title="Agents" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={AGENT_NAV} active="Agents" actions={<Button size="sm" onClick={() => setCreating(true)}>New agent</Button>}>
+        <ScreenEmpty title="No agents yet" description="New agent draws the mark as you type." action={<Button size="sm" onClick={() => setCreating(true)}>New agent</Button>} />
+      </ScreenFrame>
+    );
+  }
   return (
     <Guard
       title="Agents"
       emptyTitle="No agents yet"
       {...base}
-      actions={<Button size="sm" onClick={() => setCreating(true)}>New agent</Button>}
+      nav={AGENT_NAV}
+      active="Agents"
+      defaultWorkOpen
+      workTitle={current?.name ?? 'Agent'}
+      actions={<span ref={(node) => { newRef.current = node?.querySelector('button') ?? null; }}><Button size="sm" aria-label="New agent" onClick={() => setCreating(true)}><span className="sm:hidden" aria-hidden>+</span><span className="hidden sm:inline">New agent</span></Button></span>}
       work={
         current ? (
           <div className="space-y-3 text-sm">
-            <h2 className="font-semibold">{current.name}</h2>
-            <p>{current.role} · {current.model}</p>
-            <p>{current.task}</p>
-            <p>{current.runs} runs this week · {formatCost(current.cost)}</p>
+            <div className="flex items-center gap-2">
+              <PixelMark name={current.name} color={current.color} twinkle={current.status === 'working' && !reduced} />
+              <div>
+                <h2 className="font-semibold">{current.name}</h2>
+                <p className="text-slate-500">{current.role}</p>
+              </div>
+              {current.status === 'working' ? <span className={cn('ml-auto h-2.5 w-2.5 rounded-full bg-emerald-500', !reduced && 'motion-safe:animate-pulse')} aria-hidden /> : null}
+            </div>
+            <p>Status <span>{current.status === 'working' ? current.doing : agentStatusLabel(current.status)}</span></p>
+            <p>Model {current.model}</p>
+            <p>Reports to AM {current.owner ?? 'Alex Morgan'}</p>
+            <p>Runs {current.runs} this week · €{current.cost.toFixed(2)}</p>
+            <div className="flex h-16 items-end gap-1" role="img" aria-label="Runs per day">
+              {(current.daily ?? []).map((value, day) => (
+                <span key={day} className="flex-1 rounded-t bg-blue-400" style={{ height: `${Math.max(8, value * 6)}%` }} />
+              ))}
+            </div>
+            <div>
+              <h3 className="font-medium">Instructions</h3>
+              <p className="mt-1 text-slate-600">{current.instructions}</p>
+            </div>
+            <div>
+              <h3 className="font-medium">Skills</h3>
+              <p className="mt-1">{(current.skills ?? []).join(', ') || 'None yet'}</p>
+              <button type="button" className="mt-1 text-accent underline" onClick={() => base.onNavigate?.('Skills')}>Show all</button>
+            </div>
+            <div>
+              <h3 className="font-medium">Can use</h3>
+              <p className="mt-1">{(current.apps ?? []).join(' ') || 'No apps yet'}</p>
+              <button type="button" className="mt-1 text-accent underline" onClick={() => base.onNavigate?.('Permissions')}>Permissions</button>
+            </div>
+            <div>
+              <h3 className="font-medium">Recent tasks</h3>
+              <ul className="mt-1 space-y-1">{(current.recent ?? []).map((task) => <li key={task.title}>{task.title} {task.at}</li>)}</ul>
+            </div>
             <div className="flex gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setRoster((list) => list.map((agent) => agent.id === current.id ? { ...agent, status: agent.status === 'paused' ? 'running' : 'paused' } : agent))}>
+              <Button size="sm" variant="secondary" onClick={() => {
+                const paused = current.status !== 'paused';
+                setRoster((list) => list.map((agent) => agent.id === current.id ? { ...agent, status: paused ? 'paused' : 'idle' } : agent));
+                onPause?.(current, paused);
+              }}>
                 {current.status === 'paused' ? 'Resume' : 'Pause'}
               </Button>
-              <Button size="sm" variant="secondary" onClick={() => base.onNavigate?.('Chat')}>Message</Button>
+              <Button size="sm" variant="secondary" onClick={() => { if (onMessage) onMessage(current); else base.onNavigate?.('Thread'); }}>Message</Button>
             </div>
           </div>
         ) : null
       }
     >
-      <div className="mb-3 flex gap-2">
-        <Button size="sm" variant={view === 'grid' ? 'primary' : 'secondary'} onClick={() => setView('grid')}>Grid</Button>
-        <Button size="sm" variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</Button>
-      </div>
-      {creating ? (
-        <form
-          className="mb-4 flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!draft.trim()) return;
-            const id = `agent-${roster.length + 1}`;
-            setRoster((list) => [...list, { id, name: draft.trim(), role: 'New', status: 'running', task: 'Waiting for a first task', model: 'Sonnet', runs: 0, cost: 0 }]);
-            setDraft('');
-            setCreating(false);
-            setOpen(id);
+      <div className="mx-auto max-w-[720px]">
+        <p className="sr-only" aria-live="polite">{counts.working} working, {counts.idle} idle, {counts.paused} paused</p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Agent status" className="flex flex-wrap gap-1">
+            {([['all', `All agents ${roster.length}`], ['working', `Working ${counts.working}`], ['idle', `Idle ${counts.idle}`], ['paused', `Paused ${counts.paused}`]] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={cn('rounded-md px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', tab === id && 'bg-blue-50 text-blue-700')}
+                onClick={() => setTab(id)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                  const order = ['all', 'working', 'idle', 'paused'] as const;
+                  const next = order[(order.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+                  setTab(next);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div role="tablist" aria-label="View" className="ml-auto flex gap-1">
+            <button type="button" role="tab" aria-selected={view === 'grid'} aria-label="Grid" title="Grid" className={cn('rounded-md border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-accent', view === 'grid' && 'bg-blue-50')} onClick={() => setView('grid')} onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') setView(view === 'grid' ? 'list' : 'grid'); }}>Grid</button>
+            <button type="button" role="tab" aria-selected={view === 'list'} aria-label="List" title="List" className={cn('rounded-md border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-accent', view === 'list' && 'bg-blue-50')} onClick={() => setView('list')} onKeyDown={(event) => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') setView(view === 'grid' ? 'list' : 'grid'); }}>List</button>
+          </div>
+        </div>
+        {creating ? (
+          <form
+            className="mb-4 space-y-2 rounded-2xl border p-3"
+            onSubmit={(event) => { event.preventDefault(); create(); }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') { setCreating(false); setDraft(''); newRef.current?.focus(); }
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); create(); }
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <PixelMark name={draft || 'A'} color="#2563eb" />
+              <input ref={nameRef} aria-label="Agent name" className="h-9 flex-1 rounded-md border px-3 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            </div>
+            <label className="block text-sm">Model
+              <select aria-label="Model" className="mt-1 h-9 w-full rounded-md border px-2" value={model} onChange={(event) => setModel(event.target.value as typeof model)}>
+                {AGENT_MODELS.map((item) => <option key={item.name} value={item.name}>{item.maker} · {item.name}</option>)}
+              </select>
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm">Create agent</Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => { setCreating(false); setDraft(''); newRef.current?.focus(); }}>Cancel</Button>
+            </div>
+          </form>
+        ) : null}
+        <div
+          className={view === 'grid' ? 'grid gap-3 md:grid-cols-2' : 'space-y-2'}
+          tabIndex={0}
+          aria-label="Agent cards"
+          onKeyDown={(event) => {
+            if (event.key === 'j' || event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+              event.preventDefault();
+              setOpen(visible[Math.min(visible.length - 1, index + 1)]?.id ?? open);
+            }
+            if (event.key === 'k' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              setOpen(visible[Math.max(0, index - 1)]?.id ?? open);
+            }
+            if (event.key === 'Enter' && visible[index]) setOpen(visible[index].id);
           }}
         >
-          <input aria-label="Agent name" className="h-9 flex-1 rounded-md border px-3 text-sm" value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <Button type="submit" size="sm">Create agent</Button>
-        </form>
-      ) : null}
-      <div
-        className={view === 'grid' ? 'grid gap-3 md:grid-cols-2' : 'space-y-2'}
-        tabIndex={0}
-        aria-label="Agent cards"
-        onKeyDown={(event) => {
-          if (event.key === 'j' || event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-            event.preventDefault();
-            setOpen(roster[Math.min(roster.length - 1, index + 1)]?.id);
-          }
-          if (event.key === 'k' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            setOpen(roster[Math.max(0, index - 1)]?.id);
-          }
-        }}
-      >
-        {roster.map((agent) => (
-          <button key={agent.id} type="button" aria-pressed={agent.id === open} className={cn('rounded-2xl border bg-white p-4 text-left', agent.id === open && 'border-blue-200 bg-blue-50')} onClick={() => setOpen(agent.id)}>
-            <span className="flex items-center gap-2">
-              <Avatar name={agent.name} size={28} />
-              <strong>{agent.name}</strong>
-              <Badge tone={statusTone(agent.status)}>{statusLabel(agent.status)}</Badge>
-            </span>
-            <p className="mt-2 text-sm text-slate-500">{agent.role} · {agent.model} · {agent.status === 'running' ? 'Working' : agent.status === 'idle' ? 'Idle' : agent.status === 'paused' ? 'Paused' : agent.status}</p>
-          </button>
-        ))}
+          {visible.map((agent) => (
+            <button
+              key={agent.id}
+              type="button"
+              aria-current={agent.id === open ? 'true' : undefined}
+              aria-label={`${agent.name}, ${agent.role}, ${agentStatusLabel(agent.status)}`}
+              className={cn('min-h-9 rounded-2xl border bg-white p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', agent.id === open && 'border-blue-200 bg-blue-50', fresh === agent.id && !reduced && 'motion-safe:transition-opacity')}
+              onClick={() => setOpen(agent.id)}
+            >
+              <span className="flex items-start gap-2">
+                <PixelMark name={agent.name} color={agent.color} twinkle={agent.status === 'working' && !reduced} />
+                <span className="min-w-0">
+                  <strong className="block">{agent.name}</strong>
+                  <Badge tone={agent.status === 'working' ? 'success' : agent.status === 'paused' ? 'warning' : 'neutral'}>{agentStatusLabel(agent.status)}</Badge>
+                </span>
+              </span>
+              <p className="mt-2 text-sm text-slate-500 max-[720px]:hidden">{agent.role}</p>
+              <p className="mt-1 text-xs text-slate-500">Access to {agent.apps?.length ?? 0} apps · <span className="max-[720px]:hidden">{agent.model} · </span><span className="max-[560px]:hidden">{agent.runs} runs · €{Math.round(agent.cost)}</span></p>
+              {agent.status !== 'working' && agent.lastRun ? <p className="mt-1 text-xs text-slate-500">Last run {agent.lastRun}</p> : null}
+            </button>
+          ))}
+        </div>
+        {current ? <p className="sr-only">{current.name}: {current.doing ?? current.role}</p> : null}
       </div>
-      {current ? <p className="mt-4 text-sm">{current.name}: {current.task}</p> : null}
-      <div className="mt-4"><AgentFleet title="Fleet" agents={roster} /></div>
     </Guard>
   );
 }

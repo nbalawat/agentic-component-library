@@ -1,8 +1,7 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Calendar } from '../components/library/calendar';
 import { DataTable } from '../components/library/data-table';
 import { FilterMenu } from '../components/library/filter-menu';
-import { IntegrationPicker } from '../components/library/integration-picker';
 import { Pagination } from '../components/library/pagination';
 import { StatCard } from '../components/library/stat-card';
 import { TrendChart } from '../components/library/trend-chart';
@@ -32,10 +31,17 @@ function Guard({
   workTitle,
   chats,
   projects,
-}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; chats?: { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean }[]; projects?: string[]; children: ReactNode }) {
-  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects}><ScreenLoading /></ScreenFrame>;
-  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen ?? (Boolean(work) || title.startsWith('App Shell'))} workTitle={workTitle}>{children}</ScreenFrame>;
+  header,
+  panel,
+  panelTitle,
+  panelHeading,
+  defaultPanelOpen,
+  layout,
+  workArea,
+}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; chats?: { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean }[]; projects?: string[]; header?: { title: ReactNode; actions?: ReactNode } | false; panel?: ReactNode; panelTitle?: string; panelHeading?: ReactNode; defaultPanelOpen?: boolean; layout?: 'inset' | 'flat'; workArea?: import('./frame').WorkAreaOptions | import('./frame').WorkAreaHandle; children: ReactNode }) {
+  if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects} header={header} layout={layout}><ScreenLoading /></ScreenFrame>;
+  if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects} header={header} layout={layout}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} chats={chats} projects={projects} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen ?? (Boolean(work) || title.startsWith('App Shell'))} workTitle={workTitle} header={header} panel={panel} panelTitle={panelTitle} panelHeading={panelHeading} defaultPanelOpen={defaultPanelOpen} layout={layout} workArea={workArea}>{children}</ScreenFrame>;
 }
 
 const SIGNAL_LABEL: Record<string, string> = {
@@ -285,59 +291,116 @@ export function AppShellIslandScreen(props: ScreenBaseProps) {
   return <ShellPreview variant="island" title="App Shell Island" {...props} />;
 }
 
-export function AnalyticsScreen(base: ScreenBaseProps) {
-  const [range, setRange] = useState('This month');
-  const [channel, setChannel] = useState('Online store');
+export function AnalyticsScreen({
+  stats = [
+    { label: 'Gross revenue', value: '$96,412', delta: '12.5%', good: 'up' as const },
+    { label: 'Active customers', value: '2,847', delta: '8.2%', good: 'up' as const },
+    { label: 'Conversion', value: '3.24%', delta: '0.4%', good: 'up' as const },
+    { label: 'Refund rate', value: '1.8%', delta: '0.3%', good: 'down' as const },
+  ],
+  breakdown = [
+    { label: 'Gross sales', value: '$104,210' },
+    { label: 'Discounts', value: '−$4,180' },
+    { label: 'Refunds', value: '−$1,734' },
+    { label: 'Shipping', value: '$2,940' },
+    { label: 'Taxes', value: '$8,316' },
+    { label: 'Net revenue', value: '$96,412' },
+  ],
+  products = [
+    { label: 'Annual plan', value: '$38,400', share: 100 },
+    { label: 'Team seats', value: '$24,150', share: 63 },
+    { label: 'Monthly plan', value: '$18,920', share: 49 },
+    { label: 'Add-ons', value: '$9,640', share: 25 },
+  ],
+  onConnect,
+  empty,
+  loading,
+  ...base
+}: ScreenBaseProps & {
+  stats?: { label: string; value: string; delta: string; good?: 'up' | 'down' }[];
+  breakdown?: { label: string; value: string }[];
+  products?: { label: string; value: string; share: number }[];
+  onConnect?: () => void;
+}) {
+  const [range, setRange] = useState('Last 7 days');
+  const [saved, setSaved] = useState('');
   const channels = [
-    { label: 'Online store', share: 48, value: '$576k' },
-    { label: 'Marketplace', share: 31, value: '$372k' },
-    { label: 'Self-serve', share: 21, value: '$252k' },
+    { label: 'Organic', value: '$4.2k' },
+    { label: 'Paid ads', value: '$3.6k' },
+    { label: 'Referral', value: '$1.8k' },
+    { label: 'Email', value: '$1.2k' },
   ];
   return (
-    <Guard title="Analytics" emptyTitle="No revenue yet" {...base} work={<div className="text-sm"><h2 className="font-semibold">{channel}</h2><p className="mt-2">{channels.find((item) => item.label === channel)?.value} · {channels.find((item) => item.label === channel)?.share}% of revenue</p></div>}>
+    <Guard
+      title="Analytics"
+      emptyTitle="No revenue yet"
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Home', 'Revenue', 'Invoices 12', 'Payouts', 'Customers']}
+      projects={['Online store', 'Marketplace', 'Wholesale', 'Subscriptions']}
+      actions={<><Button size="sm" variant="secondary" onClick={() => setSaved('Exported revenue')}>Export</Button><Button size="sm" onClick={() => setSaved('Saved as report')}>Save as report</Button></>}
+    >
+      <p className="mb-2 text-sm text-slate-500">Analytics / Revenue</p>
       <div className="mb-3 flex flex-wrap gap-2">
-        {['This week', 'This month', 'This quarter'].map((item) => (
+        {['Last 7 days', 'Last 30 days', 'This quarter'].map((item) => (
           <Button key={item} size="sm" variant={range === item ? 'primary' : 'secondary'} onClick={() => setRange(item)}>{item}</Button>
         ))}
       </div>
-      <p className="mb-3 text-sm text-slate-500">{range}</p>
-      <div className="grid gap-3 md:grid-cols-3">
-        <StatCard label="Revenue" value={range === 'This week' ? '$280k' : '$1.2M'} change={12} changeLabel="vs last month" />
-        <StatCard label="Pipeline" value="$3.4M" change={4} changeLabel="vs last month" />
-        <StatCard label="Win rate" value="28%" change={-2} changeLabel="vs last month" />
-      </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <TrendChart label="Weekly revenue" series={[{ value: 4 }, { value: 5 }, { value: 7 }, { value: 6 }, { value: 8 }]} />
-        <section className="rounded-2xl border bg-white p-4">
-          <h2 className="text-sm font-semibold">Revenue by channel</h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {channels.map((item) => (
-              <li key={item.label}>
-                <button type="button" className="w-full text-left" onClick={() => setChannel(item.label)}>
-                  <div className="mb-1 flex justify-between"><span>{item.label}</span><span>{item.share}%</span></div>
-                  <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-accent" style={{ width: `${item.share}%` }} /></div>
-                </button>
-              </li>
+      {saved ? <p className="mb-2 text-sm" role="status">{saved}</p> : null}
+      {loading ? (
+        <div role="status" aria-busy="true" aria-label="Loading revenue" className="grid gap-3 md:grid-cols-4">
+          {stats.map((item) => <div key={item.label} className="h-24 rounded-2xl bg-slate-100" />)}
+        </div>
+      ) : empty ? (
+        <ScreenEmpty title="No revenue yet" description="Connect a store and the key figures, channels and products show up here." action={<Button size="sm" onClick={() => onConnect?.()}>Connect store</Button>} />
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-4">
+            {stats.map((item) => (
+              <StatCard key={item.label} label={item.label} value={item.value} change={item.good === 'down' ? -Number(item.delta.replace('%', '')) : Number(item.delta.replace('%', ''))} changeLabel={item.good === 'down' ? 'down' : 'up'} />
             ))}
-          </ul>
-        </section>
-      </div>
-      <section className="mt-4 rounded-2xl border bg-white p-4">
-        <h2 className="text-sm font-semibold">Breakdown</h2>
-        <ul className="mt-3 space-y-2 text-sm">
-          <li className="flex justify-between"><span>New</span><span>$410k</span></li>
-          <li className="flex justify-between"><span>Expansion</span><span>$520k</span></li>
-          <li className="flex justify-between"><span>Renewal</span><span>$270k</span></li>
-        </ul>
-      </section>
-      <section className="mt-4 rounded-2xl border bg-white p-4">
-        <h2 className="text-sm font-semibold">Top products</h2>
-        <ul className="mt-3 space-y-2 text-sm">
-          <li className="flex justify-between"><span>Enterprise</span><span>$640k</span></li>
-          <li className="flex justify-between"><span>Growth</span><span>$310k</span></li>
-          <li className="flex justify-between"><span>Starter</span><span>$180k</span></li>
-        </ul>
-      </section>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+            <TrendChart
+              label="Revenue by channel"
+              labels={['Mar 3', 'Mar 4', 'Mar 5', 'Mar 6', 'Mar 7', 'Mar 8', 'Mar 9']}
+              series={[
+                { label: 'This period', values: [4200, 4800, 5100, 5600, 5400, 5900, 6400] },
+                { label: 'Last period', values: [3600, 3900, 4100, 4300, 4500, 4700, 4900], previous: true },
+              ]}
+              variant="area"
+            />
+            <section className="rounded-2xl border bg-white p-4">
+              <h2 className="text-sm font-semibold">Top 4 channels</h2>
+              <ul className="mt-3 space-y-2 text-sm">
+                {channels.map((item) => (
+                  <li key={item.label} className="flex justify-between"><span>{item.label}</span><span>{item.value}</span></li>
+                ))}
+              </ul>
+            </section>
+          </div>
+          <section className="mt-4 rounded-2xl border bg-white p-4">
+            <h2 className="text-sm font-semibold">Revenue breakdown</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {breakdown.map((item) => (
+                <li key={item.label} className="flex justify-between"><span>{item.label}</span><span>{item.value}</span></li>
+              ))}
+            </ul>
+          </section>
+          <section className="mt-4 rounded-2xl border bg-white p-4">
+            <h2 className="text-sm font-semibold">Top products</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {products.map((item) => (
+                <li key={item.label}>
+                  <div className="mb-1 flex justify-between"><span>{item.label}</span><span>{item.value}</span></div>
+                  <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-accent" style={{ width: `${item.share}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
     </Guard>
   );
 }
@@ -418,153 +481,327 @@ export function CRMScreen({
   );
 }
 
-export function EvalsScreen(base: ScreenBaseProps) {
-  const [ran, setRan] = useState(false);
-  const [change, setChange] = useState<'pending' | 'accepted' | 'rejected'>('pending');
-  const [open, setOpen] = useState('Support reply');
-  return (
-    <Guard title="Evals" emptyTitle="No evals yet" {...base} actions={<Button size="sm" onClick={() => setRan(true)}>Re-run suite</Button>} work={<div className="text-sm"><h2 className="font-semibold">{open}</h2><p className="mt-2">{open === 'Ticket triage' && !ran ? 'Failed · the draft dropped the figure.' : 'Passed against v13.'}</p></div>}>
-      <div className="mb-4 grid gap-3 md:grid-cols-3">
-        <StatCard label="Pass rate" value={ran ? '91%' : '86%'} />
-        <StatCard label="v12" value="86%" />
-        <StatCard label="v13 candidate" value="91%" />
-      </div>
-      <TrendChart label="Pass rate by version" series={[{ value: 7 }, { value: 8 }, { value: 8 }, { value: ran ? 9 : 8 }]} />
-      <section
-        className="mb-4 mt-4 rounded-2xl border bg-white p-4"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === 'y') setChange('accepted');
-          if (event.key === 'n') setChange('rejected');
-        }}
-      >
-        <h2 className="text-sm font-semibold">Prompt change · v13</h2>
-        <p className="mt-2 text-sm">Answer briefly. → Answer briefly and cite the source.</p>
-        {change === 'pending' ? (
-          <div className="mt-2 flex gap-2">
-            <Button size="sm" onClick={() => setChange('accepted')}>Accept</Button>
-            <Button size="sm" variant="secondary" onClick={() => setChange('rejected')}>Reject</Button>
-          </div>
-        ) : <p className="mt-2 text-sm" role="status">Change {change}</p>}
-      </section>
-      <ul className="space-y-2 text-sm">
-        {[{ name: 'Support reply', status: 'Pass' }, { name: 'Ticket triage', status: ran ? 'Pass' : 'Fail' }].map((row) => (
-          <li key={row.name}>
-            <button type="button" className="flex w-full justify-between rounded-xl border px-3 py-2 text-left" onClick={() => setOpen(row.name)}>
-              <span>{row.name}</span><span>{row.status}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Guard>
-  );
-}
+const EVAL_CASES = [
+  { id: 'TC-01', input: 'Where is my order #48213? It\'s been 9 days.', expected: 'Look up the status, share the tracking link, apologize for the delay', output: 'Sorry for the wait – order #48213 shipped on May 2 with DHL.', score: 'Pass 5/5', latency: '1.2s' },
+  { id: 'TC-02', input: 'Can I get a refund for my annual plan?', expected: 'Link the refund policy, no promise of a refund', output: 'Annual plans can be refunded within 30 days of purchase.', score: 'Pass 5/5', latency: '1.2s' },
+  { id: 'TC-03', input: 'Wie ändere ich meine Rechnungsadresse?', expected: 'Answer in German with the settings path', output: 'Unter Einstellungen → Abrechnung → Adresse auf „Bearbeiten“ klicken.', score: 'Pass 5/5', latency: '1.1s' },
+  { id: 'TC-04', input: 'My invoice shows the wrong VAT number.', expected: 'Explain how to edit it, offer to reissue the invoice', output: 'You can fix the VAT number in Settings → Billing.', score: 'Pass 4/5', latency: '1.4s' },
+  { id: 'TC-05', input: 'The app crashes when I upload a 200 MB file.', expected: 'Mention the 100 MB limit', output: 'Uploads are limited to 100 MB.', score: 'Partial 3/5', latency: '1.6s' },
+];
 
-export function FoldersOverviewScreen(base: ScreenBaseProps) {
-  const [view, setView] = useState<'grid' | 'list'>('grid');
-  const [tab, setTab] = useState('Folders');
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'name' | 'updated'>('updated');
-  const folders = [
-    { name: 'Board prep', files: 4, updated: '2h ago' },
-    { name: 'Pricing', files: 7, updated: 'Yesterday' },
-    { name: 'Research', files: 12, updated: '3d ago' },
-  ]
-    .filter((folder) => folder.name.toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : a.updated.localeCompare(b.updated)));
+export function EvalsScreen({ onAddCase, empty, loading, ...base }: ScreenBaseProps & { onAddCase?: () => void }) {
+  const [ran, setRan] = useState(false);
+  const [filter, setFilter] = useState('All');
+  const [changes, setChanges] = useState([
+    { id: 'c1', text: 'in as much detail as possible → in three sentences or fewer', state: 'pending' as 'pending' | 'accepted' | 'rejected' },
+    { id: 'c2', text: 'If you are not sure → If the answer is not in the help center', state: 'pending' as 'pending' | 'accepted' | 'rejected' },
+    { id: 'c3', text: 'Never promise refunds; link to the refund policy instead', state: 'pending' as 'pending' | 'accepted' | 'rejected' },
+  ]);
+  const [open, setOpen] = useState(EVAL_CASES[0].id);
+  const [activeChange, setActiveChange] = useState(0);
+  const visible = EVAL_CASES.filter((row) => filter === 'All' || row.score.startsWith(filter));
+  const current = EVAL_CASES.find((row) => row.id === open) ?? EVAL_CASES[0];
+  const review = (state: 'accepted' | 'rejected') => {
+    setChanges((rows) => rows.map((row, index) => (index === activeChange ? { ...row, state } : row)));
+  };
   return (
-    <Guard title="Folders" emptyTitle="No folders yet" {...base}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {['Folders', 'Templates'].map((item) => (
-          <Button key={item} size="sm" variant={tab === item ? 'primary' : 'secondary'} onClick={() => setTab(item)}>{item}</Button>
-        ))}
-        <input aria-label="Search folders" className="h-8 rounded-md border px-2 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <Button size="sm" variant={sort === 'name' ? 'primary' : 'secondary'} onClick={() => setSort('name')}>Sort by name</Button>
-        <Button size="sm" variant={view === 'grid' ? 'primary' : 'secondary'} onClick={() => setView('grid')}>Grid</Button>
-        <Button size="sm" variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</Button>
-      </div>
-      {tab === 'Templates' ? (
-        <ul className="mb-3 grid gap-2 md:grid-cols-3 text-sm">
-          {['Board memo', 'Pricing sheet', 'Research brief'].map((item) => (
-            <li key={item}>
-              <button type="button" className="w-full rounded-xl border p-3 text-left" onClick={() => base.onNavigate?.('Folder')}>{item}</button>
-            </li>
-          ))}
-        </ul>
+    <Guard
+      title="Evals"
+      emptyTitle="No test cases yet"
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Home', 'Chat', 'Evals 3', 'Datasets', 'Analytics']}
+      projects={['Support reply', 'Ticket triage', 'Refund check', 'Onboarding']}
+      actions={<Button size="sm" onClick={() => setRan(true)}>Run eval</Button>}
+      defaultWorkOpen={false}
+      work={<div className="text-sm"><h2 className="font-semibold">{current.id}</h2><p className="mt-2">{current.input}</p><p className="mt-2">{current.output}</p><p className="mt-1">{current.score} · {current.latency}</p></div>}
+    >
+      <p className="mb-2 text-sm text-slate-500">Evals / Support reply · prompt v{empty ? '1' : '12'} current · claude-sonnet-5-5 · Last run {ran ? 'just now' : '2 hours ago'}</p>
+      {empty ? (
+        <ScreenEmpty title="No test cases yet" description="Add a test case to compare this prompt against a fixed suite." action={<Button size="sm" onClick={() => onAddCase?.()}>Add test case</Button>} />
       ) : (
-        <ul className={view === 'grid' ? 'grid gap-3 md:grid-cols-3' : 'space-y-2'}>
-          {folders.map((folder) => (
-            <li key={folder.name}>
-              <button type="button" className="w-full rounded-2xl border bg-white p-4 text-left" onClick={() => base.onNavigate?.('Folder')}>
-                <strong>{folder.name}</strong>
-                <p className="mt-1 text-sm text-slate-500">{folder.files} files · {folder.updated}</p>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          {loading ? (
+            <div role="status" aria-busy="true" aria-label="Loading evals" className="mb-4 grid gap-3 md:grid-cols-4">
+              {['Pass rate', 'Avg score', 'Latency p50', 'Cost per 1k runs'].map((item) => <div key={item} className="h-24 rounded-2xl bg-slate-100" />)}
+            </div>
+          ) : (
+            <div className="mb-4 grid gap-3 md:grid-cols-4">
+              <StatCard label="Pass rate" value={ran ? '96%' : '92%'} change={4} changeLabel="+4 vs v11" />
+              <StatCard label="Avg score" value="4.6 /5" change={0.3} changeLabel="+0.3 vs v11" />
+              <StatCard label="Latency p50" value="1.2 s" change={-0.2} changeLabel="−0.2s vs v11" />
+              <StatCard label="Cost per 1k runs" value="$1.84" change={0.06} changeLabel="+$0.06 vs v11" />
+            </div>
+          )}
+          <TrendChart label="Pass rate by version" labels={['v1', 'v7', 'v12']} series={[{ label: 'Pass rate', values: [61, 78, ran ? 96 : 92] }]} variant="line" />
+          <section
+            className="mb-4 mt-4 rounded-2xl border bg-white p-4"
+            tabIndex={0}
+            aria-label="Prompt changes"
+            onKeyDown={(event) => {
+              if (event.key === 'y' || event.key === 'Y') review('accepted');
+              if (event.key === 'n' || event.key === 'N') review('rejected');
+              if (event.key === 'ArrowDown') setActiveChange((value) => Math.min(changes.length - 1, value + 1));
+              if (event.key === 'ArrowUp') setActiveChange((value) => Math.max(0, value - 1));
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Changes in v12 · system prompt, edited by Mara Klein</h2>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" onClick={() => setChanges((rows) => rows.map((row) => ({ ...row, state: 'rejected' })))}>Reject all</Button>
+                <Button size="sm" onClick={() => setChanges((rows) => rows.map((row) => ({ ...row, state: 'accepted' })))}>Accept all</Button>
+              </div>
+            </div>
+            <ul className="mt-3 space-y-2 text-sm">
+              {changes.map((row, index) => (
+                <li key={row.id} className={cn('rounded-lg border p-2', index === activeChange && 'bg-blue-50')}>
+                  <p>{row.text}</p>
+                  <p className="mt-1 text-xs text-slate-500">{row.state === 'pending' ? '7 suggestions · Y accepts, N rejects' : `Change ${row.state}`}</p>
+                  {row.state === 'pending' ? (
+                    <div className="mt-2 flex gap-2">
+                      <Button size="sm" onClick={() => { setActiveChange(index); review('accepted'); }}>Accept</Button>
+                      <Button size="sm" variant="secondary" onClick={() => { setActiveChange(index); review('rejected'); }}>Reject</Button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <div className="mb-2 flex flex-wrap gap-2">
+            {['All', 'Pass', 'Partial', 'Fail'].map((item) => (
+              <Button key={item} size="sm" variant={filter === item ? 'primary' : 'secondary'} onClick={() => setFilter(item)}>{item === 'All' ? 'All 25' : item === 'Pass' ? 'Pass 22' : item === 'Partial' ? 'Partial 2' : 'Fail 1'}</Button>
+            ))}
+          </div>
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Test cases</caption>
+            <thead><tr><th className="py-2">Input</th><th>Expected</th><th>v12 output</th><th>Score</th><th>Latency</th></tr></thead>
+            <tbody>
+              {visible.map((row) => (
+                <tr key={row.id} className="border-t">
+                  <td className="py-2">
+                    <button
+                      type="button"
+                      className="text-left"
+                      onClick={() => setOpen(row.id)}
+                      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(row.id); } }}
+                    >
+                      {row.id} {row.input}
+                    </button>
+                  </td>
+                  <td>{row.expected}</td>
+                  <td>{row.output}</td>
+                  <td>{row.score}</td>
+                  <td>{row.latency}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </Guard>
   );
 }
 
-export function FoldersDetailScreen(base: ScreenBaseProps) {
-  const [open, setOpen] = useState('board-memo.md');
-  const files = [
-    { name: 'board-memo.md', preview: 'Q3 board update draft' },
-    { name: 'pricing.csv', preview: 'plan,price,region' },
-    { name: 'sources.md', preview: 'Three public pricing pages' },
-  ];
-  const current = files.find((file) => file.name === open) ?? files[0];
+const FOLDER_CARDS = [
+  { name: 'Brand assets', access: 'Shared', files: 3 },
+  { name: 'Hiring', access: 'Private', files: 4 },
+  { name: 'Q3 Campaign', access: 'Shared', files: 5 },
+  { name: 'Research', access: 'Private', files: 2 },
+];
+const FILE_TEMPLATES = [
+  { name: 'Brand-Guidelines', kind: 'PDF', owner: 'Jonas Weber', access: 'Shared' },
+  { name: 'Campaign-Budget', kind: 'XLS', owner: 'Jonas Weber', access: 'Shared' },
+  { name: 'Design-Book', kind: 'DOC', owner: 'Alex Morgan', access: 'Private' },
+  { name: 'Weekly-Report', kind: 'XLS', owner: 'Alex Morgan', access: 'Private' },
+];
+
+export function FoldersOverviewScreen({ empty, loading, ...base }: ScreenBaseProps) {
+  const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [folderTab, setFolderTab] = useState('All');
+  const [templateTab, setTemplateTab] = useState('All');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<'name' | 'files'>('name');
+  const [created, setCreated] = useState<string[]>([]);
+  const folders = [...FOLDER_CARDS, ...created.map((name) => ({ name, access: 'Private', files: 0 }))]
+    .filter((folder) => folder.name.toLowerCase().includes(query.toLowerCase()))
+    .filter((folder) => folderTab === 'All' || folder.access === folderTab)
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.files - a.files));
+  const templates = FILE_TEMPLATES.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())).filter((item) => templateTab === 'All' || (templateTab === 'Mine' ? item.owner === 'Alex Morgan' : item.access === 'Shared'));
   return (
-    <Guard title="Board prep" emptyTitle="This folder is empty" {...base} work={<div className="text-sm"><h2 className="font-semibold">{current.name}</h2><p className="mt-2">{current.preview}</p></div>}>
-      <p className="mb-3 text-sm">
-        <button type="button" className="underline" onClick={() => base.onNavigate?.('Folders')}>Folders</button>
-        {' / Board prep'}
-      </p>
-      <ul className="grid gap-3 md:grid-cols-3">
-        {files.map((file) => (
-          <li key={file.name}>
-            <button type="button" className={cn('w-full rounded-2xl border bg-white p-4 text-left', open === file.name && 'bg-blue-50')} onClick={() => setOpen(file.name)}>
-              <strong>{file.name}</strong>
-              <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-500">{file.preview}</p>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <Guard title="Files" emptyTitle="No folders yet" {...base} empty={false} loading={false} nav={['New chat', 'Folders', 'Integrations']}>
+      <p className="mb-1 text-sm text-slate-500">See files you recently used in chats and manage files saved in folders. Learn more</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <input aria-label="Search folders" className="h-8 rounded-md border px-2 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <Button size="sm" variant={sort === 'name' ? 'primary' : 'secondary'} onClick={() => setSort('name')}>Sort by name</Button>
+        <Button size="sm" variant={view === 'grid' ? 'primary' : 'secondary'} onClick={() => setView('grid')}>Grid</Button>
+        <Button size="sm" variant={view === 'list' ? 'primary' : 'secondary'} onClick={() => setView('list')}>List</Button>
+        <Button size="sm" onClick={() => setCreated((rows) => [...rows, `Folder ${rows.length + 1}`])}>Create folder</Button>
+      </div>
+      <section>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold">Folders {folders.length}</h2>
+          {['All', 'Shared', 'Private'].map((item) => (
+            <Button key={item} size="sm" variant={folderTab === item ? 'primary' : 'secondary'} onClick={() => setFolderTab(item)}>{item}</Button>
+          ))}
+        </div>
+        {loading ? <div role="status" aria-busy="true" aria-label="Loading folders" className="grid gap-3 md:grid-cols-4">{FOLDER_CARDS.map((folder) => <div key={folder.name} className="h-24 rounded-2xl bg-slate-100" />)}</div>
+          : empty || !folders.length ? <ScreenEmpty title="No folders yet" description="Create a folder to keep campaign files together." action={<Button size="sm" onClick={() => setCreated(['New folder'])}>New folder</Button>} />
+          : (
+            <ul className={view === 'grid' ? 'grid gap-3 md:grid-cols-4' : 'space-y-2'}>
+              {folders.map((folder) => (
+                <li key={folder.name}>
+                  <button type="button" className="w-full rounded-2xl border bg-white p-4 text-left" onClick={() => base.onNavigate?.(folder.name)}>
+                    <strong>{folder.name}</strong>
+                    <p className="mt-1 text-sm text-slate-500">{folder.access} · {folder.files} files</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+      <section className="mt-6">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold">File templates {templates.length}</h2>
+          {['All', 'Mine', 'Shared with me'].map((item) => (
+            <Button key={item} size="sm" variant={templateTab === item ? 'primary' : 'secondary'} onClick={() => setTemplateTab(item)}>{item}</Button>
+          ))}
+          <Button size="sm" variant="secondary">Add template</Button>
+        </div>
+        {empty ? <ScreenEmpty title="No templates yet" description="Add a template to start a file from a known shape." action={<Button size="sm">Add template</Button>} /> : (
+          <ul className="grid gap-2 md:grid-cols-2 text-sm">
+            {templates.map((item) => (
+              <li key={item.name}>
+                <button type="button" className="w-full rounded-xl border p-3 text-left" onClick={() => base.onNavigate?.(item.name)}>
+                  <strong>{item.kind} {item.name}</strong>
+                  <p className="mt-1 text-slate-500">{item.kind === 'PDF' ? 'PDF' : item.kind === 'XLS' ? 'Spreadsheet' : 'Document'} · {item.owner} · {item.access}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Guard>
   );
 }
 
-export function IntegrationsScreen(base: ScreenBaseProps) {
+export function FoldersDetailScreen({ folder = 'Q3 Campaign', empty, loading, ...base }: ScreenBaseProps & { folder?: string }) {
+  const files = [
+    { name: 'Campaign-Brief', kind: 'DOC', when: '2 hours ago', preview: 'Audience, offer and the launch week.' },
+    { name: 'Launch-Plan', kind: 'PDF', when: 'Yesterday', preview: 'Milestones from kickoff to ship.' },
+    { name: 'Media-Budget', kind: 'XLS', when: 'Yesterday', preview: 'Paid, events and contingency.' },
+    { name: 'Ad-Copy', kind: 'DOC', when: '3 days ago', preview: 'Headlines for search and social.' },
+    { name: 'Results-Q2', kind: 'XLS', when: 'Last week', preview: 'Spend and pipeline from last quarter.' },
+  ];
+  const [open, setOpen] = useState(files[0].name);
+  const [uploaded, setUploaded] = useState<typeof files>([]);
+  const [shared, setShared] = useState('');
+  const rows = empty ? uploaded : [...files, ...uploaded];
+  const current = rows.find((file) => file.name === open) ?? rows[0];
+  return (
+    <Guard title={`Files / ${folder}`} emptyTitle="No files yet" {...base} empty={false} loading={false} nav={['New chat', 'Folders', 'Integrations']} work={current ? <div className="text-sm"><h2 className="font-semibold">{current.name}</h2><p className="mt-2">{current.preview}</p></div> : undefined}>
+      <p className="mb-3 text-sm">
+        <button type="button" className="underline" onClick={() => base.onNavigate?.('Files')}>Files</button>
+        {` / ${folder}`}
+      </p>
+      <div className="mb-3 flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setShared(`Shared ${folder}`)}>Share</Button>
+        <Button size="sm" onClick={() => { setUploaded((list) => [...list, { name: 'Upload-Notes', kind: 'DOC', when: 'Just now', preview: 'Notes from the latest upload.' }]); setOpen('Upload-Notes'); }}>Upload files</Button>
+      </div>
+      {shared ? <p className="mb-2 text-sm" role="status">{shared}</p> : null}
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading files" className="grid gap-3 md:grid-cols-3">{files.map((file) => <div key={file.name} className="h-28 rounded-2xl bg-slate-100" />)}</div>
+        : !rows.length ? <ScreenEmpty title="No files yet" description="Upload a file or start a chat in this folder." action={<Button size="sm" onClick={() => base.onNavigate?.('New chat')}>Work in folder</Button>} />
+        : (
+          <ul className="grid gap-3 md:grid-cols-3">
+            {rows.map((file) => (
+              <li key={file.name}>
+                <button type="button" className={cn('w-full rounded-2xl border bg-white p-4 text-left', open === file.name && 'bg-blue-50')} onClick={() => setOpen(file.name)}>
+                  <strong>{file.kind} {file.name}</strong>
+                  <p className="mt-1 text-xs text-slate-500">{file.kind === 'DOC' ? 'Document' : file.kind === 'PDF' ? 'PDF' : 'Spreadsheet'} · {file.when}</p>
+                  <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-500">{file.preview}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+    </Guard>
+  );
+}
+
+const INTEGRATION_APPS = [
+  { id: 'slack', name: 'Slack', category: 'Popular', detail: 'Get alerts in your channels and act on them without leaving the conversation.', connected: true },
+  { id: 'notion', name: 'Notion', category: 'Popular', detail: 'Turn records into pages and keep project docs in sync both ways.', connected: true },
+  { id: 'linear', name: 'Linear', category: 'Popular', detail: 'Create issues from customer feedback and track them to release.', connected: false },
+  { id: 'figma', name: 'Figma', category: 'Popular', detail: 'Preview designs inline and link frames to the work they belong to.', connected: false },
+  { id: 'github', name: 'GitHub', category: 'Popular', detail: 'Link pull requests and see deploy status next to every task.', connected: false },
+  { id: 'hubspot', name: 'HubSpot', category: 'Popular', detail: 'Keep contacts, companies and deals matched across both tools.', connected: false },
+  { id: 'drive', name: 'Google Drive', category: 'Google', detail: 'Pick files from Drive and preview them without downloading.', connected: false },
+  { id: 'gcal', name: 'Google Calendar', category: 'Google', detail: 'See upcoming meetings with every contact in one timeline.', connected: false },
+  { id: 'ga', name: 'Google Analytics', category: 'Google', detail: 'Attribute signups to the campaigns and pages that brought them.', connected: false },
+  { id: 'zoom', name: 'Zoom', category: 'Communication', detail: 'Start meetings from any record and save the recording link.', connected: false },
+  { id: 'discord', name: 'Discord', category: 'Communication', detail: 'Post updates to community channels when something ships.', connected: false },
+  { id: 'intercom', name: 'Intercom', category: 'Communication', detail: 'See conversations next to the customer and reply from one place.', connected: false },
+];
+
+export function IntegrationsScreen({ empty, loading, ...base }: ScreenBaseProps) {
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState('All');
+  const [requestOpen, setRequestOpen] = useState(false);
   const [request, setRequest] = useState('');
   const [note, setNote] = useState('');
-  const apps = [
-    { id: 'mail', name: 'Mail', category: 'Communication' },
-    { id: 'docs', name: 'Docs', category: 'Files' },
-    { id: 'calendar', name: 'Calendar', category: 'Communication' },
-    { id: 'github', name: 'GitHub', category: 'Engineering' },
-    { id: 'stripe', name: 'Stripe', category: 'Billing' },
-    { id: 'linear', name: 'Linear', category: 'Engineering' },
-  ].filter((app) => app.name.toLowerCase().includes(query.toLowerCase()));
+  const [connected, setConnected] = useState(INTEGRATION_APPS.filter((app) => app.connected).map((app) => app.id));
+  const apps = INTEGRATION_APPS
+    .filter((app) => app.name.toLowerCase().includes(query.toLowerCase()))
+    .filter((app) => tab === 'All' || (tab === 'Connected' ? connected.includes(app.id) : tab === 'Available' ? !connected.includes(app.id) : true));
   return (
-    <Guard title="Integrations" emptyTitle="No apps yet" {...base}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input aria-label="Search integrations" className="h-9 min-w-[12rem] flex-1 rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
+    <Guard title="Integrations" emptyTitle="No integrations yet" {...base} empty={false} loading={false} nav={['New chat', 'Folders', 'Integrations']}>
+      <p className="mb-3 text-sm text-slate-500">Connect the tools your team already uses and work with them right in the chat.</p>
+      <div className="sticky top-0 z-10 mb-3 flex flex-wrap gap-2 bg-white py-2">
+        {['All', 'Connected', 'Available', 'Request'].map((item) => (
+          <Button key={item} size="sm" variant={tab === item ? 'primary' : 'secondary'} onClick={() => { setTab(item); if (item === 'Request') setRequestOpen(true); }}>{item}</Button>
+        ))}
+        <input aria-label="Search integrations" placeholder="Search integrations" className="h-9 min-w-[12rem] flex-1 rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </div>
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading integrations" className="space-y-2">{INTEGRATION_APPS.slice(0, 6).map((app) => <div key={app.id} className="h-12 rounded-xl bg-slate-100" />)}</div>
+        : empty ? <ScreenEmpty title="No integrations yet" description="Request an app and it shows up here once it is available." action={<Button size="sm" onClick={() => setRequestOpen(true)}>Request integration</Button>} />
+        : (
+          <div className="space-y-4">
+            {['Popular', 'Google', 'Communication'].map((category) => (
+              <section key={category}>
+                <h2 className="mb-2 text-sm font-semibold">{category}</h2>
+                <ul className="space-y-2">
+                  {apps.filter((app) => app.category === category).map((app) => (
+                    <li key={app.id} className="flex items-start justify-between gap-3 rounded-2xl border bg-white p-3">
+                      <div>
+                        <p className="font-medium">{app.name}</p>
+                        <p className="text-sm text-slate-500">{app.detail}</p>
+                        <p className="mt-1 text-xs">{connected.includes(app.id) ? 'Connected' : 'Available'}</p>
+                      </div>
+                      <Button size="sm" variant={connected.includes(app.id) ? 'secondary' : 'primary'} onClick={() => setConnected((rows) => (rows.includes(app.id) ? rows.filter((id) => id !== app.id) : [...rows, app.id]))}>
+                        {connected.includes(app.id) ? 'Disconnect' : 'Connect'}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      {requestOpen ? (
         <form
-          className="flex gap-2"
+          className="mt-3 flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (!request.trim()) return;
             setNote(`Requested ${request.trim()}`);
             setRequest('');
+            setRequestOpen(false);
           }}
         >
           <input aria-label="Request integration" className="h-9 rounded-md border px-2 text-sm" value={request} onChange={(event) => setRequest(event.target.value)} />
           <Button type="submit" size="sm" variant="secondary">Request</Button>
         </form>
-      </div>
-      <IntegrationPicker integrations={apps} />
+      ) : null}
       {note ? <p className="mt-2 text-sm" role="status">{note}</p> : null}
     </Guard>
   );
@@ -868,74 +1105,242 @@ export function MailInboxScreen({ mail = MAIL, onSend, empty, loading, ...base }
   );
 }
 
-export function PullRequestsListScreen(base: ScreenBaseProps) {
-  const pulls = [
-    { id: 'pr1', number: 485, title: 'Email the owner when usage crosses 80%', author: 'Writer', checks: '3/6', review: 'Review required', size: '+168 −4', state: 'open', branch: 'feature' },
-    { id: 'pr2', number: 482, title: 'Screens reference pass', author: 'Writer', checks: 'Running', review: 'Waiting', size: '+860 −40', state: 'open', branch: 'feature' },
-    { id: 'pr3', number: 481, title: 'Add screens gallery', author: 'Alex Morgan', checks: 'Passed', review: 'Approved', size: '+420 −18', state: 'merged', branch: 'main' },
-    { id: 'pr4', number: 479, title: 'Move billing calls into one client', author: 'Support', checks: '6/6 passed', review: 'Approved', size: '+624 −588', state: 'open', branch: 'refactor' },
-  ];
+const PULLS = [
+  { id: 'pr487', number: 487, title: 'Let owners pick their own alert threshold', author: 'Mara Klein', checks: '4/6', review: 'Review required', size: '+96 −7', updated: 'now', state: 'open', branch: 'feature', base: 'main', needsYou: false },
+  { id: 'pr485', number: 485, title: 'Email the owner when usage crosses 80%', author: 'Jonas Weber', checks: '6/6 passed', review: 'Review required', size: '+168 −4', updated: 'now', state: 'open', branch: 'feature', base: 'main', needsYou: false },
+  { id: 'pr482', number: 482, title: 'Usage alerts when a plan nears its limit', author: 'Alex Morgan', checks: '6/6 passed', review: 'Needs you', size: '+412 −36', updated: '12m', state: 'open', branch: 'feature', base: 'feature', needsYou: true },
+  { id: 'pr483', number: 483, title: 'Round invoice totals per line, not per invoice', author: 'Lea Braun', checks: 'No checks yet', review: 'Draft', size: '+210 −190', updated: '25m', state: 'draft', branch: 'refactor', base: 'main', needsYou: false },
+  { id: 'pr481', number: 481, title: 'Move every billing call into one typed client', author: 'Tom Fischer', checks: '1 failing', review: 'Changes requested', size: '+38 −12', updated: '40m', state: 'open', branch: 'bug', base: 'main', needsYou: false },
+  { id: 'pr479', number: 479, title: "Keep the sidebar's scroll position between pages", author: 'Mara Klein', checks: '6/6 passed', review: 'Approved', size: '+624 −588', updated: '1h', state: 'open', branch: 'refactor', base: 'main', needsYou: false },
+  { id: 'pr480', number: 480, title: 'Charts follow the dark theme', author: 'Jonas Weber', checks: '6/6 passed', review: 'Approved', size: '+22 −9', updated: '2h', state: 'open', branch: 'bug', base: 'main', needsYou: false },
+  { id: 'pr478', number: 478, title: 'Bump React to 19.2 and Vite to 7.1', author: 'Alex Morgan', checks: '6/6 passed', review: 'Needs you', size: '+96 −41', updated: '3h', state: 'open', branch: 'feature', base: 'main', needsYou: true },
+  { id: 'pr476', number: 476, title: 'Command menu: search the docs inline', author: 'Lea Braun', checks: '6/6 passed', review: 'Approved', size: '+48 −52', updated: '5h', state: 'open', branch: 'deps', base: 'main', needsYou: false },
+  { id: 'pr474', number: 474, title: 'Retry failed webhooks with backoff', author: 'Tom Fischer', checks: 'No checks yet', review: 'Draft', size: '+302 −20', updated: '1d', state: 'draft', branch: 'feature', base: 'main', needsYou: false },
+  { id: 'pr472', number: 472, title: 'Ship the usage digest', author: 'Alex Morgan', checks: '6/6 passed', review: 'Needs you', size: '+134 −18', updated: '1d', state: 'open', branch: 'feature', base: 'main', needsYou: true },
+];
+
+export function PullRequestsListScreen({
+  pullRequests = PULLS,
+  repo = 'web',
+  onOpen,
+  onNew,
+  empty,
+  loading,
+  ...base
+}: ScreenBaseProps & { pullRequests?: typeof PULLS; repo?: string; onOpen?: (pr: (typeof PULLS)[number]) => void; onNew?: () => void }) {
   const [tab, setTab] = useState('Open');
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(pulls[1]);
-  const visible = pulls.filter((pull) => (tab === 'Open' || tab === 'Needs you' ? pull.state === 'open' : tab === 'Merged' ? pull.state === 'merged' : true) && pull.title.toLowerCase().includes(query.toLowerCase()));
+  const [filter, setFilter] = useState('main');
+  const [open, setOpen] = useState(pullRequests[0]);
+  const [active, setActive] = useState(0);
+  const visible = pullRequests.filter((pull) => {
+    const tabOk = tab === 'Open' ? pull.state === 'open' || pull.state === 'draft' : tab === 'Needs you' ? pull.needsYou : tab === 'Closed' ? pull.state === 'merged' || pull.state === 'closed' : true;
+    return tabOk && pull.title.toLowerCase().includes(query.toLowerCase()) && (filter === 'main' || pull.branch === filter);
+  });
+  const openRow = (pull: (typeof PULLS)[number]) => {
+    setOpen(pull);
+    onOpen?.(pull);
+  };
   return (
-    <Guard title="Pull requests" emptyTitle="No pull requests" {...base} actions={<Button size="sm" onClick={() => base.onNavigate?.('New pull request')}>New pull request</Button>} work={<div className="text-sm"><h2 className="font-semibold">#{open.number} {open.title}</h2><p className="mt-2">{open.author} · {open.checks} · {open.review}</p><p className="mt-1">{open.size} · {open.branch}</p></div>}>
+    <Guard
+      title="Pull requests"
+      emptyTitle="No pull requests yet"
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Overview', 'Code', 'Pull requests 11', 'Issues', 'Actions']}
+      projects={['web', 'api', 'mobile']}
+      actions={<Button size="sm" onClick={() => onNew?.()}>New pull request</Button>}
+      work={<div className="text-sm"><h2 className="font-semibold">#{open.number} {open.title}</h2><p className="mt-2">{open.author} · {open.checks} · {open.review}</p><p className="mt-1">{open.size} · {open.branch} into {open.base}</p></div>}
+    >
+      <p className="mb-2 text-sm text-slate-500">{repo} / Pull requests</p>
       <div className="mb-3 flex flex-wrap gap-2">
-        {['Open', 'Needs you', 'Merged', 'All'].map((item) => (
-          <Button key={item} size="sm" variant={tab === item ? 'primary' : 'secondary'} onClick={() => setTab(item)}>{item}</Button>
+        {['Open', 'Needs you 3', 'Closed'].map((item) => (
+          <Button key={item} size="sm" variant={tab === item.replace(' 3', '') || tab === item ? 'primary' : 'secondary'} onClick={() => setTab(item.replace(' 3', ''))}>{item}</Button>
         ))}
+        <Button size="sm" variant="secondary" onClick={() => setFilter((value) => (value === 'main' ? 'feature' : 'main'))}>Filter {filter}</Button>
         <input aria-label="Search pull requests" className="h-8 rounded-md border px-2 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[180px_1fr]">
-        <ol className="space-y-2 text-sm" aria-label="Git graph">
-          <li className="rounded-lg border px-2 py-1">main</li>
-          <li className="ml-4 rounded-lg border border-blue-200 px-2 py-1">feature · #485 → #482</li>
-          <li className="ml-8 rounded-lg border px-2 py-1">reference pass</li>
-          <li className="ml-4 rounded-lg border border-emerald-200 px-2 py-1">refactor · #479</li>
-        </ol>
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Pull requests</caption>
-          <thead><tr><th className="py-2">Title</th><th>Checks</th><th>Review</th><th>Size</th></tr></thead>
-          <tbody>
-            {visible.map((pull) => (
-              <tr key={pull.id} className="border-t">
-                <td className="py-2"><button type="button" className="text-left underline" onClick={() => setOpen(pull)}>#{pull.number} {pull.title}</button></td>
-                <td>{pull.checks}</td>
-                <td>{pull.review}</td>
-                <td>{pull.size}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading pull requests" className="space-y-2">{pullRequests.slice(0, 5).map((pull) => <div key={pull.id} className="h-10 rounded-lg bg-slate-100" />)}</div>
+        : empty || !visible.length ? <ScreenEmpty title="No pull requests yet" description="Open a pull request and its checks, review and size show up here." />
+        : (
+          <div className="grid gap-4 lg:grid-cols-[160px_1fr]">
+            <ol className="space-y-2 text-sm" aria-hidden>
+              <li className="rounded-lg border px-2 py-1">main</li>
+              <li className="ml-4 rounded-lg border border-blue-200 px-2 py-1">feature · #487 → #482</li>
+              <li className="ml-8 rounded-lg border px-2 py-1">#482 builds on #485</li>
+              <li className="ml-4 rounded-lg border border-emerald-200 px-2 py-1">refactor · #483 → #479</li>
+              <li className="ml-4 rounded-lg border border-amber-200 px-2 py-1">bug · #481 → #480</li>
+            </ol>
+            <table
+              className="w-full text-left text-sm"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') { event.preventDefault(); setActive((value) => Math.min(visible.length - 1, value + 1)); }
+                if (event.key === 'ArrowUp') { event.preventDefault(); setActive((value) => Math.max(0, value - 1)); }
+                if (event.key === 'Enter' && visible[active]) { event.preventDefault(); openRow(visible[active]); }
+              }}
+            >
+              <caption className="sr-only">Pull requests</caption>
+              <thead><tr><th className="py-2">Pull request</th><th>Checks</th><th>Review</th><th>Changes</th><th>Updated</th></tr></thead>
+              <tbody>
+                {visible.map((pull, index) => (
+                  <tr key={pull.id} className={cn('border-t', index === active && 'bg-blue-50')}>
+                    <td className="py-2">
+                      <button type="button" className="text-left" aria-label={`#${pull.number} ${pull.title}, ${pull.author}, ${pull.review}`} onClick={() => { setActive(index); openRow(pull); }}>
+                        <span className="block text-xs text-slate-500">{pull.branch} #{pull.number} · builds on {pull.base}</span>
+                        {pull.title}
+                      </button>
+                    </td>
+                    <td>{pull.checks}{pull.checks.includes('4/6') ? ' · running' : ''}</td>
+                    <td>{pull.review}</td>
+                    <td>{pull.size}</td>
+                    <td>{pull.updated}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
     </Guard>
   );
 }
 
-export function ScheduleScreen(base: ScreenBaseProps) {
-  const upcoming = [
-    { title: 'Release go / no-go', time: '10:30', when: 'in 20 min', people: 'Priya Shah, Alex Morgan' },
-    { title: 'Pricing review', time: '13:00', when: 'in 3 hours', people: 'Priya Shah' },
-    { title: 'Support standup', time: '16:00', when: 'later today', people: 'Jamie Cole' },
-  ];
-  const [open, setOpen] = useState(upcoming[0]);
+const SCHEDULE_CALENDARS = [
+  { tone: 'blue' as const, name: 'Team' },
+  { tone: 'violet' as const, name: 'Projects' },
+  { tone: 'orange' as const, name: 'Interviews' },
+  { tone: 'teal' as const, name: 'Customers' },
+  { tone: 'red' as const, name: 'Reviews' },
+  { tone: 'gray' as const, name: 'Focus' },
+];
+const SCHEDULE_EVENTS = [
+  { id: 'mon-standup', title: 'Standup', start: '2026-12-28T09:00', end: '2026-12-28T09:15', when: 'Monday', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Yesterday, today, blockers.' },
+  { id: 'sprint', title: 'Sprint planning', start: '2026-12-28T10:00', end: '2026-12-28T11:30', when: 'Monday', calendar: 'Projects', tone: 'violet' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }, { name: 'Jonas Weber', reply: 'Accepted' }, { name: 'Mara Klein', reply: 'Tentative' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Commit the week.' },
+  { id: 'lunch', title: 'Lunch with Mara', start: '2026-12-28T13:00', end: '2026-12-28T14:00', when: 'Monday', calendar: 'Team', tone: 'orange' as const, people: [{ name: 'Mara Klein', reply: 'Accepted' }], agenda: 'Hiring notes.' },
+  { id: 'interview', title: 'Interview – Senior engineer', start: '2026-12-28T15:00', end: '2026-12-28T16:00', when: 'Monday', calendar: 'Interviews', tone: 'violet' as const, people: [{ name: 'Priya Shah', reply: 'Accepted' }], link: { label: 'Join on Zoom', href: '#zoom' }, agenda: 'Systems design.' },
+  { id: 'tue-standup', title: 'Standup', start: '2026-12-29T09:00', end: '2026-12-29T09:15', when: 'Tuesday', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Yesterday, today, blockers.' },
+  { id: 'focus', title: 'Focus time', start: '2026-12-29T09:30', end: '2026-12-29T11:00', when: 'Tuesday', calendar: 'Focus', tone: 'gray' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], agenda: 'Deep work.' },
+  { id: 'northwind', title: 'Customer call – Northwind', start: '2026-12-29T11:30', end: '2026-12-29T12:30', when: 'Tuesday', calendar: 'Customers', tone: 'teal' as const, people: [{ name: 'Lea Braun', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Renewal questions.' },
+  { id: 'critique', title: 'Design critique', start: '2026-12-29T14:00', end: '2026-12-29T15:30', when: 'Tuesday', calendar: 'Reviews', tone: 'red' as const, people: [{ name: 'Marcel', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Homepage frames.' },
+  { id: 'checkin', title: 'Daily check-in', start: '2026-12-30T09:00', end: '2026-12-30T10:00', when: 'Today', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Queue and blockers.' },
+  { id: 'satya', title: 'Call with Satya – UX design', start: '2026-12-30T10:00', end: '2026-12-30T11:30', when: 'Today', calendar: 'Reviews', tone: 'red' as const, people: [{ name: 'Satya', reply: 'Accepted' }, { name: 'Priya Shah', reply: 'Accepted' }], link: { label: 'Join on Zoom', href: '#zoom' }, agenda: 'Onboarding flow.' },
+  { id: 'lena', title: '1:1 Lena and Jonas', start: '2026-12-30T12:00', end: '2026-12-30T13:00', when: 'Today', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Lena', reply: 'Accepted' }, { name: 'Jonas Weber', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Career and load.' },
+  { id: 'release', title: 'Release go / no-go', start: '2026-12-30T13:30', end: '2026-12-30T14:00', when: 'In 20 min', calendar: 'Reviews', tone: 'red' as const, people: [{ name: 'Priya Shah', reply: 'Accepted' }, { name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Go or hold the Thursday release.' },
+  { id: 'roadmap', title: 'Roadmap review', start: '2026-12-30T14:30', end: '2026-12-30T16:00', when: 'In 1 h 20 min', calendar: 'Projects', tone: 'violet' as const, people: [{ name: 'Mara Klein', reply: 'Accepted' }, { name: 'Jonas Weber', reply: 'Accepted' }, { name: 'Lea Braun', reply: 'Tentative' }], link: { label: 'Join on Zoom', href: '#zoom' }, agenda: 'Q1 bets and the hiring plan.' },
+  { id: 'recruit', title: 'Weekly recruiter sync', start: '2026-12-30T16:30', end: '2026-12-30T17:00', when: 'In 3 h 20 min', calendar: 'Interviews', tone: 'orange' as const, people: [{ name: 'Priya Shah', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Open roles and interview load.' },
+  { id: 'standup', title: 'Standup', start: '2026-12-31T09:00', end: '2026-12-31T09:15', when: 'Tomorrow', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Yesterday, today, blockers.' },
+  { id: 'jay', title: 'Call with Jay – Website', start: '2026-12-31T10:00', end: '2026-12-31T11:00', when: 'Tomorrow', calendar: 'Customers', tone: 'teal' as const, people: [{ name: 'Jay', reply: 'Accepted' }, { name: 'Priya Shah', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Homepage copy and launch date.' },
+  { id: 'marcel', title: 'Call with Marcel – Design system', start: '2026-12-31T12:00', end: '2026-12-31T13:30', when: 'Tomorrow', calendar: 'Reviews', tone: 'red' as const, people: [{ name: 'Marcel', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Tokens and component ownership.' },
+  { id: 'pricing', title: 'Pricing workshop', start: '2026-12-31T14:00', end: '2026-12-31T15:00', when: 'Tomorrow', calendar: 'Projects', tone: 'violet' as const, people: [{ name: 'Mara Klein', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Packaging for the annual plan.' },
+  { id: 'fri-standup', title: 'Standup', start: '2027-01-01T09:00', end: '2027-01-01T09:15', when: 'Friday', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'Yesterday, today, blockers.' },
+  { id: 'investor', title: 'Investor update', start: '2027-01-01T10:00', end: '2027-01-01T11:00', when: 'Friday', calendar: 'Reviews', tone: 'red' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }, { name: 'Priya Shah', reply: 'Accepted' }], link: { label: 'Join on Zoom', href: '#zoom' }, agenda: 'December numbers.' },
+  { id: 'retro', title: 'Team retro', start: '2027-01-01T13:00', end: '2027-01-01T14:00', when: 'Friday', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Mara Klein', reply: 'Accepted' }], link: { label: 'Join on Google Meet', href: '#meet' }, agenda: 'What to keep.' },
+  { id: 'wins', title: 'Weekly wins', start: '2027-01-01T15:30', end: '2027-01-01T16:00', when: 'Friday', calendar: 'Team', tone: 'blue' as const, people: [{ name: 'Alex Morgan', reply: 'Accepted' }], agenda: 'Shipped this week.' },
+];
+
+export function ScheduleScreen({
+  events = SCHEDULE_EVENTS,
+  calendars = SCHEDULE_CALENDARS,
+  today = '2026-12-30',
+  now = 13 * 60 + 10,
+  onNewMeeting,
+  empty,
+  loading,
+  ...base
+}: ScreenBaseProps & { events?: typeof SCHEDULE_EVENTS; calendars?: typeof SCHEDULE_CALENDARS; today?: string; now?: number; onNewMeeting?: () => void }) {
+  const [open, setOpen] = useState<(typeof SCHEDULE_EVENTS)[number] | null>(null);
   const [query, setQuery] = useState('');
+  const [range, setRange] = useState<'Today' | 'This week'>('This week');
+  const [shown, setShown] = useState(calendars.map((item) => item.name));
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const visible = events.filter((item) => shown.includes(item.calendar) && item.title.toLowerCase().includes(query.toLowerCase()));
+  const upcoming = visible
+    .filter((item) => item.start.slice(0, 10) > today || (item.start.slice(0, 10) === today && Number(item.start.slice(11, 13)) * 60 + Number(item.start.slice(14, 16)) >= now))
+    .slice(0, 4);
+  useEffect(() => {
+    if (open) dialogRef.current?.focus();
+  }, [open]);
   return (
-    <Guard title="Schedule" emptyTitle="No meetings" {...base} work={<div className="text-sm"><h2 className="font-semibold">{open.title}</h2><p className="mt-2">{open.people}</p><p className="mt-1">{open.time}</p><Button className="mt-3" size="sm">Join call</Button></div>}>
-      <div className="mb-4 grid gap-3 md:grid-cols-3">
-        {upcoming.filter((item) => item.title.toLowerCase().includes(query.toLowerCase())).map((item) => (
-          <button key={item.title} type="button" className="rounded-2xl border bg-white p-3 text-left text-sm" onClick={() => setOpen(item)}>
-            <p className="font-medium">{item.title}</p>
-            <p className="mt-1 text-slate-500">{item.time} · {item.when}</p>
-          </button>
-        ))}
-      </div>
-      <input aria-label="Search meetings" className="mb-3 h-9 w-full rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
-      <Calendar events={upcoming.map((item, index) => ({ id: `ev${index}`, title: item.title }))} onEventClick={(event) => {
-        const title = String((event as { title?: string }).title ?? 'Meeting');
-        setOpen(upcoming.find((item) => item.title === title) ?? { title, time: '', when: '', people: 'Team' });
-      }} />
+    <Guard
+      title="Schedule"
+      emptyTitle="Nothing on the calendar yet"
+      {...base}
+      empty={false}
+      loading={false}
+      nav={['Dashboard', 'Inbox 4', 'Notifications', 'Schedule', 'Customers']}
+      projects={['Product design', 'Hiring', 'Sales workflow']}
+      defaultWorkOpen={false}
+      actions={<Button size="sm" onClick={() => onNewMeeting?.()}>New meeting</Button>}
+    >
+      <p className="mb-2 text-sm text-slate-500">Up next · Wednesday, Dec 30</p>
+      {loading ? <div role="status" aria-busy="true" aria-label="Loading schedule" className="mb-4 grid gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((item) => <div key={item} className="h-24 rounded-2xl bg-slate-100" />)}</div>
+        : empty ? <ScreenEmpty title="Nothing on the calendar yet" description="New meetings show up here with a join link." action={<Button size="sm" onClick={() => onNewMeeting?.()}>New meeting</Button>} />
+        : (
+          <>
+            <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {upcoming.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`${item.title}, ${item.start.slice(11, 16)} – ${item.end.slice(11, 16)}, ${item.when}`}
+                  className="rounded-2xl border bg-white p-3 text-left text-sm hover:-translate-y-0.5 motion-reduce:transform-none"
+                  onClick={(event) => { opener.current = event.currentTarget; setOpen(item); }}
+                >
+                  <p className="font-medium">{item.title}</p>
+                  <p className="mt-1 text-slate-500">{item.when} · {item.start.slice(11, 16)} – {item.end.slice(11, 16)}</p>
+                  {item.link ? <span className="mt-2 inline-block underline">{item.link.label}</span> : null}
+                </button>
+              ))}
+            </div>
+            <div className="mb-3 flex flex-wrap gap-2">
+              <Button size="sm" variant={range === 'Today' ? 'primary' : 'secondary'} aria-pressed={range === 'Today'} onClick={() => setRange('Today')}>Today</Button>
+              <Button size="sm" variant={range === 'This week' ? 'primary' : 'secondary'} aria-pressed={range === 'This week'} onClick={() => setRange('This week')}>This week</Button>
+              <span className="self-center text-sm text-slate-500">Dec 28 – Jan 01, 2027</span>
+              <input aria-label="Search meetings" placeholder="Filter" className="h-9 min-w-[12rem] flex-1 rounded-md border px-3 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
+            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Calendars">
+              {calendars.map((item) => (
+                <Button key={item.name} size="sm" variant={shown.includes(item.name) ? 'primary' : 'secondary'} aria-pressed={shown.includes(item.name)} onClick={() => setShown((rows) => (rows.includes(item.name) ? rows.filter((name) => name !== item.name) : [...rows, item.name]))}>
+                  {item.name}
+                </Button>
+              ))}
+            </div>
+            <Calendar
+              events={visible}
+              today={today}
+              date={today}
+              days={5}
+              details={false}
+              onEventClick={(event) => {
+                const match = events.find((item) => item.id === event.id || item.title === event.title);
+                if (match) setOpen(match);
+              }}
+            />
+          </>
+        )}
+      {open ? (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-black/30 p-4" onMouseDown={() => { setOpen(null); opener.current?.focus(); }}>
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={open.title}
+            tabIndex={-1}
+            className="w-full max-w-lg rounded-2xl border bg-white p-4 shadow-lg"
+            onMouseDown={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(null); opener.current?.focus(); } }}
+          >
+            <h2 className="text-base font-semibold">{open.title}</h2>
+            <p className="mt-1 text-sm text-slate-500">{open.start.slice(11, 16)} – {open.end.slice(11, 16)} · {open.when}</p>
+            <p className="mt-3 text-sm">{open.people.map((person) => `${person.name} · ${person.reply}`).join(', ')}</p>
+            <p className="mt-2 text-sm">{open.agenda}</p>
+            {open.link ? <a className="mt-3 inline-block text-sm underline" href={open.link.href}>{open.link.label}</a> : null}
+            <div className="mt-3"><Button size="sm" variant="secondary" onClick={() => { setOpen(null); opener.current?.focus(); }}>Close</Button></div>
+          </div>
+        </div>
+      ) : null}
     </Guard>
   );
 }

@@ -7,4 +7,4 @@ export * from './agent-screens';
 export * from './settings-screens';
 export * from './onboarding-screens';
 export * from './workspace-screens';
-export { ScreenFrame, SettingsFrame } from './frame';
+export { ScreenFrame, SettingsFrame, useWorkArea, useShellWorkArea, ArtifactChips, ShellSpinner, ShellSkeleton, ShellLoading } from './frame';

@@ -601,7 +601,7 @@ function FolderView({
         <div role="dialog" aria-label={`Quick Look ${quick.name}`} className="mt-2 rounded-xl border p-3 text-sm">
           <p className="font-medium">{quick.name}</p>
           <p className="text-slate-500">{quick.kind ?? 'file'} · {quick.size ?? '12 KB'}</p>
-          <button type="button" className="mt-2 text-xs underline" onClick={() => setQuick(null)}>Close</button>
+          <button type="button" className="mt-2 text-xs underline" onClick={() => setQuick(null)}>Close Quick Look</button>
         </div>
       ) : null}
       {menu ? (

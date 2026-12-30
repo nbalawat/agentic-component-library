@@ -6,11 +6,15 @@ import { DataTable } from '../../src/components/library/data-table';
 import { DecisionInbox } from '../../src/components/library/decision-inbox';
 import { FilterMenu } from '../../src/components/library/filter-menu';
 import { Pagination } from '../../src/components/library/pagination';
-import { AppShellInsetScreen, CRMScreen, KanbanBoardScreen, MailInboxScreen } from '../../src/screens/workspace-screens';
+import { AnalyticsScreen, AppShellInsetScreen, CRMScreen, EvalsScreen, FoldersDetailScreen, FoldersOverviewScreen, IntegrationsScreen, KanbanBoardScreen, MailInboxScreen, PullRequestsListScreen, ScheduleScreen } from '../../src/screens/workspace-screens';
 import { Calendar } from '../../src/components/library/calendar';
 import { StatCard } from '../../src/components/library/stat-card';
 import { ChatComposer } from '../../src/components/library/chat-composer';
 import { ApprovalCard } from '../../src/components/library/approval-card';
+import { IntegrationPicker } from '../../src/components/library/integration-picker';
+import { TrendChart } from '../../src/components/library/trend-chart';
+import { ScreenFrame } from '../../src/screens/frame';
+import { DEFAULT_ARTIFACTS } from '../../src/screens/artifacts';
 
 const FILTER_GROUPS = [
   { id: 'stage', label: 'Stage', options: [{ id: 'lead', label: 'New lead' }, { id: 'qualified', label: 'Qualified' }, { id: 'proposal', label: 'Proposal sent' }, { id: 'negotiation', label: 'Negotiation' }] },
@@ -166,7 +170,7 @@ describe('App Shell brief', () => {
     expect(screen.getByRole('button', { name: 'New chat' })).toBeInTheDocument();
     expect(screen.getByText('Getting started')).toBeInTheDocument();
     expect(screen.getByText('13% done · Great start!')).toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: 'Work tabs' })).toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: 'New tab' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New tab' })).toBeInTheDocument();
     expect(screen.getByText('Terminal')).toBeInTheDocument();
     expect(screen.getByText('GEO: Generative Engine Optimization')).toBeInTheDocument();
@@ -203,6 +207,53 @@ describe('App Shell brief', () => {
     await user.click(screen.getByRole('button', { name: 'New tab' }));
     await user.click(screen.getByRole('button', { name: /GEO: Generative Engine Optimization/ }));
     expect(screen.getByRole('textbox', { name: 'geo.md' })).toBeInTheDocument();
+  });
+
+  it('keeps artifact edits after a tab closes and opens again', async () => {
+    const user = userEvent.setup();
+    render(<AppShellInsetScreen />);
+    await user.click(screen.getByRole('button', { name: /Q3 launch budget/ }));
+    const grid = screen.getByRole('grid', { name: 'budget.csv' });
+    grid.focus();
+    await user.keyboard('{ArrowDown}{ArrowRight}{F2}');
+    const editor = screen.getByLabelText('budget.csv B2');
+    await user.clear(editor);
+    await user.type(editor, '18000{Enter}');
+    expect(screen.getByRole('gridcell', { name: '18000' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close budget.csv' }));
+    await user.click(screen.getByRole('button', { name: /Q3 launch budget/ }));
+    expect(screen.getByRole('gridcell', { name: '18000' })).toBeInTheDocument();
+  });
+
+  it('starts folded when defaultPanelOpen is false and shows a plain panel heading', async () => {
+    const user = userEvent.setup();
+    render(
+      <ScreenFrame title="Brief" defaultPanelOpen={false} panel={<p>Summer launch notes</p>} panelTitle="Workspace" panelHeading="Brief / Summer launch" header={{ title: 'Summer launch' }}>
+        <p>Page</p>
+      </ScreenFrame>,
+    );
+    expect(screen.queryByText('Summer launch notes')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show work area' }));
+    expect(screen.getByRole('tab', { name: 'Brief / Summer launch' })).toBeInTheDocument();
+    expect(screen.getByText('Summer launch notes')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Summer launch' })).toBeInTheDocument();
+  });
+
+  it('moves a folder with the keyboard, opens Quick Look, and renames', async () => {
+    const user = userEvent.setup();
+    render(
+      <ScreenFrame title="App Shell Inset" defaultWorkOpen workArea={{ artifacts: DEFAULT_ARTIFACTS, initialTabs: ['research'] }}>
+        <p>Your page goes here</p>
+      </ScreenFrame>,
+    );
+    const list = screen.getByRole('listbox', { name: 'research' });
+    list.focus();
+    await user.keyboard('{ArrowDown} ');
+    expect(screen.getByRole('dialog', { name: /Quick Look/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close Quick Look' }));
+    list.focus();
+    await user.keyboard('{F2}');
+    expect(screen.getByLabelText(/Rename/)).toBeInTheDocument();
   });
 });
 
@@ -317,5 +368,131 @@ describe('CRM brief', () => {
     await user.click(screen.getByRole('tab', { name: 'Renewals' }));
     expect(screen.getByRole('tab', { name: 'Renewals' })).toHaveAttribute('aria-selected', 'true');
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Analytics brief', () => {
+  it('shows the public revenue figures, breakdown, and products', async () => {
+    const user = userEvent.setup();
+    render(<AnalyticsScreen />);
+    expect(screen.getByText('Gross revenue')).toBeInTheDocument();
+    expect(screen.getAllByText('$96,412').length).toBeGreaterThan(0);
+    expect(screen.getByText('Revenue breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Annual plan')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save as report' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved as report');
+  });
+});
+
+describe('Evals brief', () => {
+  it('reviews a prompt change with Y and N and runs the suite', async () => {
+    const user = userEvent.setup();
+    render(<EvalsScreen />);
+    expect(screen.getByText('Pass rate')).toBeInTheDocument();
+    expect(screen.getAllByText(/TC-01/).length).toBeGreaterThan(0);
+    screen.getByLabelText('Prompt changes').focus();
+    await user.keyboard('y');
+    expect(screen.getByText('Change accepted')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run eval' }));
+    expect(screen.getByText(/Last run just now/)).toBeInTheDocument();
+  });
+});
+
+describe('Folders brief', () => {
+  it('filters folders and opens a campaign file', async () => {
+    const user = userEvent.setup();
+    render(<FoldersOverviewScreen />);
+    expect(screen.getAllByText('Brand assets').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Private' }));
+    expect(screen.getAllByText('Hiring').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Brand assets Shared/ })).not.toBeInTheDocument();
+  });
+
+  it('shows Q3 Campaign files and uploads another', async () => {
+    const user = userEvent.setup();
+    render(<FoldersDetailScreen />);
+    expect(screen.getAllByText(/Campaign-Brief/).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Upload files' }));
+    expect(screen.getAllByText(/Upload-Notes/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Integrations brief', () => {
+  it('connects Slack and searches the directory', async () => {
+    const user = userEvent.setup();
+    render(<IntegrationsScreen />);
+    expect(screen.getAllByText('Google Drive').length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole('button', { name: 'Connect' })[0]);
+    expect(screen.getAllByText('Connected').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Pull requests brief', () => {
+  it('lists the public repository and opens a row from the keyboard', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<PullRequestsListScreen onOpen={onOpen} />);
+    expect(screen.getByText('Let owners pick their own alert threshold')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Pull requests' });
+    table.focus();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onOpen).toHaveBeenCalled();
+  });
+});
+
+describe('Schedule brief', () => {
+  it('opens a meeting window and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    render(<ScheduleScreen />);
+    expect(screen.getAllByText('Release go / no-go').length).toBeGreaterThan(0);
+    expect(screen.getByText('Sprint planning')).toBeInTheDocument();
+    expect(screen.getByText('Investor update')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Calendars' })).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /Release go \/ no-go/ })[0]);
+    expect(screen.getByRole('dialog', { name: 'Release go / no-go' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Release go / no-go' })).toHaveTextContent('Accepted');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Release go / no-go' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Focus' }));
+    expect(screen.queryByText('Focus time')).not.toBeInTheDocument();
+  });
+});
+
+describe('Integration Picker brief', () => {
+  it('moves with arrows, switches with Enter, and clears search with Escape', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    const { container } = render(<IntegrationPicker defaultSelected="linear" onToggle={onToggle} />);
+    expect(screen.getByText('affectUI + Linear')).toBeInTheDocument();
+    const search = screen.getByRole('combobox', { name: 'Search integrations' });
+    search.focus();
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onToggle).toHaveBeenCalled();
+    await user.type(search, 'fig');
+    await user.keyboard('{Escape}');
+    expect(search).toHaveValue('');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Trend Chart brief', () => {
+  it('moves the highlighted point with arrows and closes the tooltip', async () => {
+    const user = userEvent.setup();
+    const onIndexChange = vi.fn();
+    render(
+      <TrendChart
+        label="AI spend"
+        labels={['Mar 3', 'Mar 6', 'Mar 9']}
+        series={[{ label: 'This period', values: [435, 460, 500] }, { label: 'Last period', values: [378, 390, 420], previous: true }]}
+        onIndexChange={onIndexChange}
+      />,
+    );
+    const chart = screen.getByRole('img', { name: 'AI spend' });
+    chart.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(onIndexChange).toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent('This period');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../ui/avatar';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
@@ -24,19 +24,56 @@ const SOURCES = [
   { id: 'budget', title: 'Q3 launch budget', source: 'sheets.google.com', mark: 'S', artifact: 'budget.csv' },
 ];
 const CHAT_MENU = ['Rename', 'Pin', 'Unread', 'Project', 'Section', 'Share', 'Copy', 'New window', 'Archive'] as const;
-export type ShellChat = { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean };
+export type ShellChat = { id: string; title: string; folder?: string; pinned?: boolean; unread?: boolean; section?: string };
+export type WidthRange = { default?: number; min?: number; max?: number };
+export type WorkAreaOptions = {
+  artifacts?: Record<string, Artifact>;
+  defaultTabs?: string[];
+  initialTabs?: string[];
+  onOpenArtifact?: (name: string) => void;
+  onArtifactChange?: (artifact: Artifact) => void;
+};
+export type WorkAreaHandle = {
+  tabs: string[];
+  tab: string;
+  artifacts: Record<string, Artifact>;
+  from: Record<string, string>;
+  open: (name: string, from?: string) => void;
+  show: (id: string) => void;
+  openNew: () => void;
+  artifact: (name: string) => Artifact | undefined;
+  setArtifact: (next: Artifact) => void;
+  close: (name: string) => string | null;
+  resetTabs: () => void;
+};
 
-export function useWorkArea(initial: Record<string, Artifact> = DEFAULT_ARTIFACTS) {
-  const [artifacts, setArtifacts] = useState(initial);
-  const [tabs, setTabs] = useState<string[]>(['New tab']);
-  const [tab, setTab] = useState('New tab');
+const WorkAreaContext = createContext<WorkAreaHandle | null>(null);
+
+function isWorkAreaHandle(value: unknown): value is WorkAreaHandle {
+  return Boolean(value && typeof value === 'object' && 'open' in value && 'artifact' in value);
+}
+
+export function useWorkArea(options: WorkAreaOptions = {}): WorkAreaHandle {
+  const startTabs = options.initialTabs ?? options.defaultTabs ?? ['New tab'];
+  const [artifacts, setArtifacts] = useState<Record<string, Artifact>>(options.artifacts ?? DEFAULT_ARTIFACTS);
+  const [tabs, setTabs] = useState<string[]>(startTabs);
+  const [tab, setTab] = useState(startTabs[0] ?? 'New tab');
+  const [from, setFrom] = useState<Record<string, string>>({});
+  const defaults = options.defaultTabs ?? startTabs;
+  const tabsRef = useRef(tabs);
+  const tabRef = useRef(tab);
+  tabsRef.current = tabs;
+  tabRef.current = tab;
   return {
-    artifacts,
     tabs,
     tab,
-    open(name: string) {
+    artifacts,
+    from,
+    open(name: string, line?: string) {
       setTabs((current) => (current.includes(name) ? current : [...current, name]));
       setTab(name);
+      if (line) setFrom((current) => ({ ...current, [name]: line }));
+      options.onOpenArtifact?.(name);
     },
     show(id: string) { setTab(id); },
     openNew() {
@@ -44,12 +81,73 @@ export function useWorkArea(initial: Record<string, Artifact> = DEFAULT_ARTIFACT
       setTab('New tab');
     },
     artifact(name: string) { return artifacts[name]; },
-    setArtifacts,
+    setArtifact(next: Artifact) {
+      setArtifacts((current) => ({ ...current, [next.name]: next }));
+      options.onArtifactChange?.(next);
+    },
+    close(name: string) {
+      const currentTabs = tabsRef.current;
+      const index = currentTabs.indexOf(name);
+      const next = currentTabs.filter((item) => item !== name);
+      tabsRef.current = next;
+      setTabs(next);
+      if (!next.length) {
+        setTab(defaults[0] ?? 'New tab');
+        return null;
+      }
+      const neighbour = next[Math.max(0, index - 1)] ?? next[0];
+      tabRef.current = neighbour;
+      setTab(neighbour);
+      return neighbour;
+    },
+    resetTabs() {
+      setTabs(defaults);
+      setTab(defaults[0] ?? 'New tab');
+    },
   };
 }
 
 export function useShellWorkArea() {
-  return useWorkArea();
+  const fallback = useWorkArea();
+  return useContext(WorkAreaContext) ?? fallback;
+}
+
+export function ArtifactChips({ names, onOpen }: { names: string[]; onOpen: (name: string) => void }) {
+  return (
+    <ul className="flex flex-wrap gap-1">
+      {names.map((name) => (
+        <li key={name}>
+          <button type="button" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs" onClick={() => onOpen(name)}>
+            <span aria-hidden>{name.includes('.') ? name.split('.').pop()?.toUpperCase() : 'DIR'}</span>
+            {name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ShellSpinner({ size = 14, label, className }: { size?: number; label?: string; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-2', className)} role={label ? 'status' : undefined} aria-label={label}>
+      <span className="inline-block animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" style={{ width: size, height: size }} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+export function ShellSkeleton({ width = '100%', height = 12, radius = 6, className }: { width?: number | string; height?: number | string; radius?: number; className?: string }) {
+  return <span className={cn('block animate-pulse bg-slate-200 motion-reduce:animate-none dark:bg-slate-700', className)} style={{ width, height, borderRadius: radius }} />;
+}
+
+export function ShellLoading({ label = 'Loading', className, children }: { label?: string; className?: string; children: ReactNode }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShow(true), 150);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!show) return null;
+  return <div className={className} role="status" aria-busy="true" aria-label={label}>{children}</div>;
 }
 
 export function ScreenLoading({ label = 'Loading screen' }: { label?: string }) {
@@ -169,6 +267,15 @@ export function ScreenFrame({
   sideCards = true,
   chats,
   onOpenChat,
+  header,
+  panel,
+  panelTitle,
+  panelHeading,
+  defaultPanelOpen,
+  panelWidth,
+  sidebarWidth: sidebarRange,
+  layout,
+  workArea,
 }: ScreenBaseProps & {
   title: string;
   nav?: string[];
@@ -184,18 +291,44 @@ export function ScreenFrame({
   sideCards?: boolean;
   chats?: ShellChat[];
   onOpenChat?: (chat: ShellChat) => void;
+  header?: { title: ReactNode; actions?: ReactNode } | false;
+  panel?: ReactNode;
+  panelTitle?: string;
+  panelHeading?: ReactNode;
+  defaultPanelOpen?: boolean;
+  panelWidth?: WidthRange;
+  sidebarWidth?: WidthRange;
+  layout?: 'inset' | 'flat';
+  workArea?: WorkAreaOptions | WorkAreaHandle;
 }) {
-  const panelName = workTitle || 'Details';
+  const panelName = panelTitle || workTitle || (panel ? 'Workspace' : 'Details');
+  const workContent = panel ?? work;
+  const sidebarMin = sidebarRange?.min ?? 220;
+  const sidebarMax = sidebarRange?.max ?? 380;
+  const sidebarDefault = sidebarRange?.default ?? 272;
+  const workMin = panelWidth?.min ?? 280;
+  const workMax = panelWidth?.max ?? 560;
+  const workDefault = panelWidth?.default ?? 360;
+  const handle = isWorkAreaHandle(workArea) ? workArea : undefined;
+  const options: WorkAreaOptions = !handle && workArea && typeof workArea === 'object' ? workArea : {};
+  const internal = useWorkArea({
+    artifacts: options.artifacts ?? DEFAULT_ARTIFACTS,
+    defaultTabs: options.defaultTabs ?? (workContent ? [panelName] : ['New tab']),
+    initialTabs: options.initialTabs ?? (workContent ? [panelName] : ['New tab']),
+    onOpenArtifact: options.onOpenArtifact,
+    onArtifactChange: options.onArtifactChange,
+  });
+  const area = handle ?? internal;
   const [collapsed, setCollapsed] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(272);
-  const [workOpen, setWorkOpen] = useState(defaultWorkOpen ?? Boolean(work));
-  const [workWidth, setWorkWidth] = useState(360);
+  const [sidebarWidth, setSidebarWidth] = useState(sidebarDefault);
+  const [workOpen, setWorkOpen] = useState(defaultPanelOpen ?? defaultWorkOpen ?? Boolean(workContent));
+  const [workWidth, setWorkWidth] = useState(workDefault);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
-  const [tabs, setTabs] = useState<string[]>(work ? [panelName] : ['New tab']);
-  const [tab, setTab] = useState(work ? panelName : 'New tab');
-  const [artifacts, setArtifacts] = useState<Record<string, Artifact>>(DEFAULT_ARTIFACTS);
+  const tabs = area.tabs;
+  const tab = area.tab;
+  const artifacts = area.artifacts;
   const [live, setLive] = useState('');
   const [tabMenu, setTabMenu] = useState<{ x: number; y: number } | null>(null);
   const [narrow, setNarrow] = useState(false);
@@ -219,17 +352,17 @@ export function ScreenFrame({
     return () => media.removeEventListener?.('change', sync);
   }, []);
   useEffect(() => {
-    if (defaultWorkOpen) setWorkOpen(true);
-  }, [defaultWorkOpen]);
+    if (defaultWorkOpen || defaultPanelOpen) setWorkOpen(true);
+  }, [defaultWorkOpen, defaultPanelOpen]);
   useEffect(() => {
     if (!workTitle) return;
-    setTabs((current) => (current.includes(workTitle) ? current : [...current.filter((item) => item !== 'Details'), workTitle]));
-    setTab(workTitle);
+    area.open(workTitle);
     setWorkOpen(true);
   }, [workTitle]);
 
+  const resolvedLayout = layout ?? variant;
   const shell =
-    variant === 'flat'
+    resolvedLayout === 'flat' || variant === 'flat'
       ? 'bg-slate-100'
       : variant === 'floating'
         ? 'bg-slate-200 p-3'
@@ -241,7 +374,7 @@ export function ScreenFrame({
       ? 'rounded-2xl bg-white shadow-md'
       : variant === 'island'
         ? 'rounded-2xl bg-slate-100'
-        : variant === 'flat'
+        : variant === 'flat' || resolvedLayout === 'flat'
           ? 'bg-slate-200'
           : 'border-r bg-white';
 
@@ -261,49 +394,62 @@ export function ScreenFrame({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const openTab = (name: string) => {
-    setTabs((current) => (current.includes(name) ? current : [...current, name]));
-    setTab(name);
+  const openTab = (name: string, from?: string) => {
+    area.open(name, from);
     setWorkOpen(true);
     setLive(`Opened ${name}`);
   };
 
   const closeTab = (name: string) => {
-    const index = tabs.indexOf(name);
-    const next = tabs.filter((item) => item !== name);
-    setTabs(next);
-    if (!next.length) {
+    const neighbour = area.close(name);
+    if (!neighbour) {
       setWorkOpen(false);
-      setTab('New tab');
+      area.resetTabs();
       openButtonRef.current?.querySelector('button')?.focus();
       setLive('Work area closed');
       return;
     }
-    const neighbour = next[Math.max(0, index - 1)] ?? next[0];
-    setTab(neighbour);
     tabRefs.current[neighbour]?.focus();
     setLive(`Closed ${name}`);
   };
 
-  const openArtifact = (name: string) => openTab(name);
+  const openArtifact = (name: string, from?: string) => openTab(name, from);
+
+  const applyChatAction = (chat: ShellChat, action: string) => {
+    if (action === 'Pin') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)));
+    if (action === 'Unread') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, unread: !item.unread } : item)));
+    if (action === 'Rename') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, title: `${item.title} renamed` } : item)));
+    if (action === 'Project') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, folder: projects[0] } : item)));
+    if (action === 'Section') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, section: item.section ? undefined : 'Later' } : item)));
+    if (action === 'Share') setLive(`Shared ${chat.title}`);
+    if (action === 'Copy') {
+      void navigator.clipboard?.writeText(chat.title);
+      setLive(`Copied ${chat.title}`);
+    }
+    if (action === 'New window') setLive(`Opened ${chat.title} in a new window`);
+    if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
+    setChatMenu(null);
+    setLive((current) => current || `${action} ${chat.title}`);
+  };
 
   const tabList = tabs.length ? tabs : ['New tab'];
   const currentArtifact = artifacts[tab];
 
-  const resizeWork = (next: number) => setWorkWidth(Math.min(560, Math.max(280, next)));
-  const resizeSidebar = (next: number) => setSidebarWidth(Math.min(380, Math.max(220, next)));
+  const resizeWork = (next: number) => setWorkWidth(Math.min(workMax, Math.max(workMin, next)));
+  const resizeSidebar = (next: number) => setSidebarWidth(Math.min(sidebarMax, Math.max(sidebarMin, next)));
 
-  const panel = useMemo(() => {
+  const workPanel = useMemo(() => {
     if (currentArtifact) {
-      return <ArtifactView artifact={currentArtifact} onChange={(next) => setArtifacts((current) => ({ ...current, [next.name]: next }))} onOpenFile={openArtifact} onLive={setLive} />;
+      return <ArtifactView artifact={currentArtifact} onChange={area.setArtifact} onOpenFile={openArtifact} onLive={setLive} />;
     }
-    if (work && (tab === panelName || tab === 'Details' || tab === workTitle)) return work;
+    if (workContent && (tab === panelName || tab === 'Details' || tab === workTitle || tab === 'Workspace')) return workContent;
     return <NewTabPanel onOpen={openArtifact} />;
-  }, [currentArtifact, panelName, tab, work, workTitle]);
+  }, [area, currentArtifact, panelName, tab, workContent, workTitle]);
 
   return (
+    <WorkAreaContext.Provider value={area}>
     <div
-      data-shell={variant}
+      data-shell={layout ?? variant}
       className={cn(
         'ui-as relative flex min-h-[640px] flex-col overflow-hidden rounded-xl border text-[var(--ui-as-fg)] motion-reduce:transition-none md:flex-row',
         shell,
@@ -391,14 +537,7 @@ export function ScreenFrame({
                       onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
                       onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
                       onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
-                      onAction={(action) => {
-                        if (action === 'Pin') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)));
-                        if (action === 'Unread') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, unread: !item.unread } : item)));
-                        if (action === 'Rename') setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, title: `${item.title} renamed` } : item)));
-                        if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
-                        setChatMenu(null);
-                        setLive(`${action} ${chat.title}`);
-                      }}
+                      onAction={(action) => applyChatAction(chat, action)}
                       onDrag={() => setDragChat(chat.id)}
                     />
                   )) : null}
@@ -416,10 +555,7 @@ export function ScreenFrame({
                     onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
                     onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
                     onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
-                    onAction={(action) => {
-                      if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
-                      setChatMenu(null);
-                    }}
+                    onAction={(action) => applyChatAction(chat, action)}
                     onDrag={() => setDragChat(chat.id)}
                   />
                 ))}
@@ -436,10 +572,7 @@ export function ScreenFrame({
                     onOpen={() => { onOpenChat?.(chat); onNavigate?.(chat.title); }}
                     onMenu={() => setChatMenu((current) => (current === chat.id ? null : chat.id))}
                     onPin={() => setChatRows((current) => current.map((item) => (item.id === chat.id ? { ...item, pinned: !item.pinned } : item)))}
-                    onAction={(action) => {
-                      if (action === 'Archive') setChatRows((current) => current.filter((item) => item.id !== chat.id));
-                      setChatMenu(null);
-                    }}
+                    onAction={(action) => applyChatAction(chat, action)}
                     onDrag={() => setDragChat(chat.id)}
                   />
                 ))}
@@ -486,17 +619,17 @@ export function ScreenFrame({
             role="separator"
             aria-label="Resize sidebar"
             aria-orientation="vertical"
-            aria-valuemin={220}
-            aria-valuemax={380}
+            aria-valuemin={sidebarMin}
+            aria-valuemax={sidebarMax}
             aria-valuenow={sidebarWidth}
             className="absolute inset-y-0 right-0 hidden w-1.5 cursor-col-resize md:block"
-            onDoubleClick={() => setSidebarWidth(272)}
+            onDoubleClick={() => setSidebarWidth(sidebarDefault)}
             onKeyDown={(event) => {
               const step = event.shiftKey ? 24 : 8;
               if (event.key === 'ArrowLeft') { event.preventDefault(); resizeSidebar(sidebarWidth - step); }
               if (event.key === 'ArrowRight') { event.preventDefault(); resizeSidebar(sidebarWidth + step); }
-              if (event.key === 'Home') { event.preventDefault(); resizeSidebar(220); }
-              if (event.key === 'End') { event.preventDefault(); resizeSidebar(380); }
+              if (event.key === 'Home') { event.preventDefault(); resizeSidebar(sidebarMin); }
+              if (event.key === 'End') { event.preventDefault(); resizeSidebar(sidebarMax); }
             }}
             onPointerDown={(event) => {
               const startX = event.clientX;
@@ -513,6 +646,7 @@ export function ScreenFrame({
         )}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
+        {header === false ? null : (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 dark:bg-slate-900">
           <div className="flex items-center gap-2">
             {narrow ? (
@@ -520,10 +654,18 @@ export function ScreenFrame({
                 Open sidebar
               </button>
             ) : null}
-            <h1 className="text-base font-semibold">{title}</h1>
+            {header ? (
+              <>
+                <button type="button" className="rounded-md border px-2 py-1 text-xs" onClick={() => setSearchOpen(true)}>Search…</button>
+                <h1 className="text-base font-semibold">{header.title}</h1>
+              </>
+            ) : (
+              <h1 className="text-base font-semibold">{title}</h1>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {actions}
+            {header?.actions ?? actions}
+            {header ? <span className="text-xs text-slate-500">{workOpen ? tab : panelName}</span> : null}
             <span ref={openButtonRef}>
               <Button
                 variant="secondary"
@@ -540,6 +682,7 @@ export function ScreenFrame({
             </span>
           </div>
         </header>
+        )}
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <main className="min-w-0 flex-1 overflow-auto p-4">{children}</main>
           {workOpen ? (
@@ -556,17 +699,17 @@ export function ScreenFrame({
                 role="separator"
                 aria-label="Resize work area"
                 aria-orientation="vertical"
-                aria-valuemin={280}
-                aria-valuemax={560}
+                aria-valuemin={workMin}
+                aria-valuemax={workMax}
                 aria-valuenow={workWidth}
                 className="absolute inset-y-0 left-0 hidden w-1.5 cursor-col-resize bg-transparent hover:bg-blue-200 md:block"
-                onDoubleClick={() => setWorkWidth(360)}
+                onDoubleClick={() => setWorkWidth(workDefault)}
                 onKeyDown={(event) => {
                   const step = event.shiftKey ? 24 : 8;
                   if (event.key === 'ArrowLeft') { event.preventDefault(); resizeWork(workWidth + step); }
                   if (event.key === 'ArrowRight') { event.preventDefault(); resizeWork(workWidth - step); }
-                  if (event.key === 'Home') { event.preventDefault(); resizeWork(280); }
-                  if (event.key === 'End') { event.preventDefault(); resizeWork(560); }
+                  if (event.key === 'Home') { event.preventDefault(); resizeWork(workMin); }
+                  if (event.key === 'End') { event.preventDefault(); resizeWork(workMax); }
                 }}
                 onPointerDown={(event) => {
                   const startX = event.clientX;
@@ -583,31 +726,31 @@ export function ScreenFrame({
               <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1 md:pl-3">
                 <div
                   role="tablist"
-                  aria-label="Work tabs"
+                  aria-label={panelName}
                   className="flex items-center gap-1"
                   onKeyDown={(event) => {
                     const index = tabList.indexOf(tab);
                     if (event.key === 'ArrowRight') {
                       event.preventDefault();
                       const next = tabList[(index + 1) % tabList.length];
-                      setTab(next);
+                      area.show(next);
                       tabRefs.current[next]?.focus();
                     }
                     if (event.key === 'ArrowLeft') {
                       event.preventDefault();
                       const next = tabList[(index - 1 + tabList.length) % tabList.length];
-                      setTab(next);
+                      area.show(next);
                       tabRefs.current[next]?.focus();
                     }
                     if (event.key === 'Home') {
                       event.preventDefault();
-                      setTab(tabList[0]);
+                      area.show(tabList[0]);
                       tabRefs.current[tabList[0]]?.focus();
                     }
                     if (event.key === 'End') {
                       event.preventDefault();
                       const last = tabList[tabList.length - 1];
-                      setTab(last);
+                      area.show(last);
                       tabRefs.current[last]?.focus();
                     }
                     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -625,10 +768,10 @@ export function ScreenFrame({
                       aria-selected={tab === item}
                       tabIndex={tab === item ? 0 : -1}
                       className={cn('max-w-[9.75rem] min-w-[5.75rem] truncate rounded-md px-2 py-1 text-xs', tab === item && 'bg-blue-50 text-blue-700')}
-                      onClick={() => setTab(item)}
+                      onClick={() => area.show(item)}
                       onContextMenu={(event) => {
                         event.preventDefault();
-                        setTab(item);
+                        area.show(item);
                         setTabMenu({ x: event.clientX, y: event.clientY });
                       }}
                       onKeyDown={(event) => {
@@ -638,7 +781,7 @@ export function ScreenFrame({
                         }
                       }}
                     >
-                      {item}
+                      {item === panelName && panelHeading ? panelHeading : item}
                     </button>
                   ))}
                 </div>
@@ -675,7 +818,7 @@ export function ScreenFrame({
                 ) : null}
               </div>
               <div role="tabpanel" aria-label={tab} className="p-3">
-                {panel}
+                {workPanel}
               </div>
               {tabMenu ? (
                 <div role="menu" aria-label="Tab actions" className="absolute z-20 rounded-xl border bg-white p-1 text-sm shadow-md" style={{ left: 12, top: 40 }}>
@@ -712,6 +855,7 @@ export function ScreenFrame({
         </div>
       ) : null}
     </div>
+    </WorkAreaContext.Provider>
   );
 }
 

@@ -26,6 +26,7 @@ export type CalendarProps = {
   today?: string;
   onEventClick?: (event: CalendarEvent) => void;
   bar?: boolean;
+  details?: boolean;
   className?: string;
 };
 
@@ -85,6 +86,16 @@ function hourLabel(hour: number) {
   return `${String(shown).padStart(2, '0')}:00 ${suffix}`;
 }
 
+function isoOf(day: Date) {
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+function minutesOf(stamp: string) {
+  return Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16) || '0');
+}
+
+const ROW = 72;
+
 function shiftDate(date: string, view: 'day' | 'week' | 'month' | 'year', step: number) {
   const next = new Date(`${date}T00:00:00`);
   if (view === 'day') next.setDate(next.getDate() + step);
@@ -106,6 +117,7 @@ export function Calendar({
   today = '2026-02-04',
   onEventClick,
   bar = true,
+  details = true,
   className,
 }: CalendarProps) {
   const reduced = usePrefersReducedMotion();
@@ -128,8 +140,11 @@ export function Calendar({
     return next;
   });
   const onToday = currentDate === today;
+  const lastDay = weekDays[weekDays.length - 1];
   const range = currentView === 'week'
-    ? `Feb ${weekDays[0].getDate()} – ${weekDays[weekDays.length - 1].getDate()}, 2026`
+    ? lastDay.getMonth() === weekDays[0].getMonth()
+      ? `${weekDays[0].toLocaleString('en-US', { month: 'short' })} ${weekDays[0].getDate()} – ${lastDay.getDate()}, ${lastDay.getFullYear()}`
+      : `${weekDays[0].toLocaleString('en-US', { month: 'short' })} ${weekDays[0].getDate()} – ${lastDay.toLocaleString('en-US', { month: 'short' })} ${lastDay.getDate()}, ${lastDay.getFullYear()}`
     : currentDate;
 
   const setDate = (next: string) => {
@@ -142,6 +157,8 @@ export function Calendar({
   };
 
   const eventsOn = (iso: string) => rows.filter((event) => event.start.startsWith(iso));
+  const dayColumns = currentView === 'day' ? [new Date(`${currentDate}T00:00:00`)] : weekDays;
+  const gridHeight = hours.length * ROW;
 
   return (
     <section className={cn('w-full rounded-2xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
@@ -169,13 +186,14 @@ export function Calendar({
           </div>
         </div>
       ) : null}
-      <div className="grid gap-3 lg:grid-cols-[1fr_16rem]">
+      <div className={cn('grid gap-3', details && 'lg:grid-cols-[1fr_16rem]')}>
         {currentView === 'year' ? (
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month, index) => {
-              const count = index === 1 ? rows.length : 0;
+              const year = Number(currentDate.slice(0, 4));
+              const count = rows.filter((event) => event.start.startsWith(`${year}-${String(index + 1).padStart(2, '0')}`)).length;
               return (
-                <button key={month} type="button" className="rounded-xl border p-2 text-left text-sm" aria-label={`${month} 2026, ${count} meetings`} onClick={() => setView('month')}>
+                <button key={month} type="button" className="rounded-xl border p-2 text-left text-sm" aria-label={`${month} ${year}, ${count} meetings`} onClick={() => setView('month')}>
                   {month}
                   <span className="mt-1 block text-xs text-slate-500">{count} meetings</span>
                 </button>
@@ -185,10 +203,11 @@ export function Calendar({
         ) : currentView === 'month' ? (
           <div className="grid grid-cols-7 gap-1 text-sm">
             {Array.from({ length: 28 }, (_, index) => {
-              const iso = `2026-02-${String(index + 1).padStart(2, '0')}`;
+              const iso = `${currentDate.slice(0, 8)}${String(index + 1).padStart(2, '0')}`;
               const count = eventsOn(iso).length;
+              const monthLabel = new Date(`${currentDate}T00:00:00`).toLocaleString('en-US', { month: 'long' });
               return (
-                <button key={iso} type="button" className="min-h-16 rounded-lg border p-1 text-left" aria-label={`February ${index + 1}, 2026, ${count} meetings`} onClick={() => { setDate(iso); setView('day'); }}>
+                <button key={iso} type="button" className="min-h-16 rounded-lg border p-1 text-left" aria-label={`${monthLabel} ${index + 1}, ${currentDate.slice(0, 4)}, ${count} meetings`} onClick={() => { setDate(iso); setView('day'); }}>
                   <p className="text-xs text-slate-500">{index + 1}</p>
                   {count ? <span className="mt-1 inline-block h-2 w-2 rounded-full bg-blue-500 md:hidden" aria-hidden /> : null}
                   <span className="hidden md:block">
@@ -202,52 +221,65 @@ export function Calendar({
           </div>
         ) : (
           <div className="overflow-auto">
-            <div className={cn('grid gap-1', currentView === 'day' ? 'grid-cols-[4.5rem_1fr]' : days === 5 ? 'grid-cols-[4.5rem_repeat(5,minmax(5rem,1fr))]' : 'grid-cols-[4.5rem_repeat(7,minmax(5rem,1fr))]')}>
+            <div
+              className="grid w-full gap-x-1"
+              style={{ gridTemplateColumns: `4.5rem repeat(${dayColumns.length}, minmax(0, 1fr))` }}
+            >
               <span />
-              {(currentView === 'day' ? [new Date(`${currentDate}T00:00:00`)] : weekDays).map((day) => (
-                <span key={day.toISOString()} className="text-xs font-medium text-slate-500">
+              {dayColumns.map((day) => (
+                <span key={isoOf(day)} className="sticky top-0 z-10 bg-white pb-1 text-xs font-medium text-slate-500 dark:bg-slate-900">
                   {String(day.getDate()).padStart(2, '0')} {WEEKDAYS[(day.getDay() + 6) % 7]}
                 </span>
               ))}
-              {hours.map((hour) => (
-                <div key={hour} className="contents">
-                  <span className="text-[10px] text-slate-400">{hourLabel(hour)}</span>
-                  {(currentView === 'day' ? [new Date(`${currentDate}T00:00:00`)] : weekDays).map((day) => {
-                    const iso = day.toISOString().slice(0, 10);
-                    const slot = eventsOn(iso).filter((event) => Number(event.start.slice(11, 13)) === hour);
-                    return (
-                      <div key={`${iso}-${hour}`} className="relative min-h-10 border-t">
-                        {iso === today && hour === 10 ? <span className="absolute inset-x-0 top-1/2 h-px bg-pink-500" aria-hidden /> : null}
-                        {slot.map((event, index) => {
-                          const join = linkOf(event);
-                          return (
-                            <div
-                              key={event.id}
-                              className={cn('absolute inset-x-0 top-0 rounded-md px-1 py-1 text-left text-xs', TONE[event.tone ?? 'blue'], !reduced && 'transition-opacity')}
-                              style={{ marginLeft: slot.length >= 3 ? index * 8 : 0 }}
-                            >
-                              <button type="button" className="block w-full text-left font-medium" onClick={() => { setPicked(event); onEventClick?.(event); }}>
-                                {event.title}
-                              </button>
-                              <span className="block text-[10px]">{event.start.slice(11, 16)} – {event.end.slice(11, 16)}</span>
-                              <span className="mt-1 flex -space-x-1">
-                                {peopleOf(event).map((name) => (
-                                  <span key={name} className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white text-[8px]">{name.slice(0, 1)}</span>
-                                ))}
-                              </span>
-                              {join ? <a className="mt-1 inline-block underline" href={join.href}>{join.label ?? 'Join'}</a> : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+              <div>
+                {hours.map((hour) => (
+                  <div key={hour} className="text-[10px] text-slate-400" style={{ height: ROW }}>{hourLabel(hour)}</div>
+                ))}
+              </div>
+              {dayColumns.map((day) => {
+                const iso = isoOf(day);
+                const dayEvents = eventsOn(iso);
+                return (
+                  <div key={iso} className="relative border-l" style={{ height: gridHeight }}>
+                    {hours.map((hour) => (
+                      <div key={hour} className="border-t" style={{ height: ROW }} />
+                    ))}
+                    {iso === today ? <span className="absolute inset-x-0 z-10 h-px bg-pink-500" style={{ top: ((10 * 60 + 30) - startHour * 60) / 60 * ROW }} aria-hidden /> : null}
+                    {dayEvents.map((event, index) => {
+                      const join = linkOf(event);
+                      const start = Math.max(minutesOf(event.start), startHour * 60);
+                      const end = Math.min(Math.max(minutesOf(event.end), start + 15), endHour * 60);
+                      const top = ((start - startHour * 60) / 60) * ROW;
+                      const height = Math.max(((end - start) / 60) * ROW, 40);
+                      const overlap = dayEvents.filter((other) => minutesOf(other.start) < minutesOf(event.end) && minutesOf(other.end) > minutesOf(event.start));
+                      return (
+                        <div
+                          key={event.id}
+                          className={cn('absolute inset-x-0.5 overflow-hidden rounded-md px-1 py-0.5 text-left text-xs', TONE[event.tone ?? 'blue'], !reduced && 'transition-opacity hover:z-20')}
+                          style={{ top, height, marginLeft: overlap.length >= 3 ? index * 8 : 0, zIndex: 1 + index }}
+                        >
+                          <button type="button" className="block w-full text-left font-medium leading-tight" onClick={() => { setPicked(event); onEventClick?.(event); }}>
+                            {event.title}
+                          </button>
+                          {height > 48 ? <span className="block text-[10px] leading-tight">{event.start.slice(11, 16)} – {event.end.slice(11, 16)}</span> : null}
+                          {height > 64 ? (
+                            <span className="mt-0.5 flex -space-x-1">
+                              {peopleOf(event).map((name) => (
+                                <span key={name} className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white text-[8px]">{name.slice(0, 1)}</span>
+                              ))}
+                            </span>
+                          ) : null}
+                          {join && height > 80 ? <a className="mt-0.5 inline-block underline" href={join.href}>{height > 96 ? (join.label ?? 'Join') : 'Join'}</a> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
-        <aside className="rounded-xl border p-3 text-sm" aria-label="Day details">
+        {details ? <aside className="rounded-xl border p-3 text-sm" aria-label="Day details">
           {picked ? (
             <>
               <h3 className="font-medium">{picked.title}</h3>
@@ -258,7 +290,7 @@ export function Calendar({
           ) : (
             <p className="text-slate-500">Pick a meeting</p>
           )}
-        </aside>
+        </aside> : null}
       </div>
     </section>
   );

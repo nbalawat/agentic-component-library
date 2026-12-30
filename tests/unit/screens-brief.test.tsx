@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_CATALOG } from '../../src/screens/catalog';
 import { SCREEN_VIEWS } from '../../src/screens/registry';
 import { AccountsDatabaseScreen } from '../../src/screens/workspace-screens';
-import { AgentActivityScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
+import { AgentActivityScreen, AgentAgentsScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
 import { AgentRunHandoffsScreen } from '../../src/screens/run-screens';
 import { AIChatWorkflowBuilderScreen } from '../../src/screens/chat-screens';
 import { FlowBuilder } from '../../src/components/library/flow-builder';
@@ -19,7 +19,7 @@ import { Pagination } from '../../src/components/library/pagination';
 const PREVIEW_MARKERS: Record<string, string[]> = {
   'accounts-database': ['Bluepeak', 'Halcyon AI', 'Sundial Energy', 'No account open', 'Search…'],
   'agent-activity': ['Priya Shah', 'On its own', 'You approved'],
-  agents: ['New agent', 'Working'],
+  agents: ['New agent', 'Working', 'Builder', 'All agents', 'Checking 48,210 rows'],
   'agent-coordination': ['Refund rules', 'Launch usage-based billing'],
   decisions: ['Send this reply to Dana', 'double charge'],
   'agent-executions': ['Weekly support digest', 'Ticket #4821'],
@@ -57,16 +57,16 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'ai-chat-workflow': ['Weekly content posts', 'Read content ideas'],
   'prompt-explorer': ['Prompt explorer'],
   'brand-regions': ['Brand Visibility'],
-  analytics: ['Online store', 'Marketplace'],
+  analytics: ['Gross revenue', '$96,412', 'Annual plan'],
   'app-shell-flat': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
   'app-shell-floating': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
   'app-shell': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
   'app-shell-island': ['Your page goes here', 'Search…', 'New chat', 'Getting started', 'Terminal'],
   crm: ['Notion', 'Company CRM', 'Mara Klein', 'Negotiation'],
-  evals: ['Support reply', 'Ticket triage'],
-  folder: ['Folders'],
-  files: ['Folders'],
-  integrations: ['Integrations'],
+  evals: ['Support reply', 'Pass rate', 'Run eval', 'TC-01'],
+  folder: ['Q3 Campaign', 'Campaign-Brief', 'Upload files'],
+  files: ['Brand assets', 'File templates', 'Create folder'],
+  integrations: ['Slack', 'Google Drive', 'Connect the tools'],
   kanban: ['Reset password flow issue', 'Checkout fails on Safari', 'All tasks 11'],
   'mail-inbox': ['Priya Raman', 'Needs you', 'Reply drafted'],
   onboarding: ['Welcome', 'Tools'],
@@ -74,8 +74,8 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'onboarding-ready': ['Northwind'],
   'onboarding-tone': ['Northwind'],
   'onboarding-website': ['Northwind'],
-  'pull-requests': ['Needs you', 'New pull request'],
-  schedule: ['Release go / no-go'],
+  'pull-requests': ['Needs you 3', 'New pull request', 'Let owners pick their own alert threshold'],
+  schedule: ['Release go / no-go', 'Join on Google Meet', 'New meeting', 'Sprint planning', 'Investor update'],
   'settings-subscription': ['Pro plan'],
   'settings-general': ['Workspace icon', 'Workspace name'],
   'settings-models': ['Chat model'],
@@ -96,7 +96,7 @@ describe('screens brief bar', () => {
       expect(screen.getByRole('main'), item.slug).toBeInTheDocument();
       expect(container.textContent, item.slug).toMatch(/Search/);
       expect(container.textContent, item.slug).toMatch(/Projects|Q3 Campaign|Brand assets/);
-      expect(screen.getByRole('button', { name: /Alex Morgan/ }), item.slug).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /Alex Morgan/ }).length, item.slug).toBeGreaterThan(0);
       expect(container.querySelector('[data-family-view], [data-family]'), item.slug).toBeNull();
       expect(container.textContent, item.slug).not.toMatch(/\\u2013|\\u2026|FamilyView/);
       unmount();
@@ -305,5 +305,40 @@ describe('composed components screens mount', () => {
     tools.unmount();
     const schedules = render(<AgentSchedulesScreen />);
     expect(schedules.getByRole('grid', { name: 'Week sessions' })).toBeInTheDocument();
+  });
+});
+
+describe('Agent / Agents brief', () => {
+  it('shows the public team, opens Builder, pauses, and creates an agent', async () => {
+    const user = userEvent.setup();
+    const onPause = vi.fn();
+    const onCreate = vi.fn();
+    const onNavigate = vi.fn();
+    const { container } = render(<AgentAgentsScreen onPause={onPause} onCreate={onCreate} onNavigate={onNavigate} />);
+    expect(screen.getByRole('tab', { name: 'All agents 6' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Builder, Writes and ships code, Working' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByText('Checking 48,210 rows')).toBeInTheDocument();
+    expect(screen.getByText(/3 working, 2 idle, 1 paused/)).toBeInTheDocument();
+    expect(screen.getByText('Migrate users table now')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onPause).toHaveBeenCalledWith(expect.objectContaining({ id: 'builder' }), true);
+    await user.click(screen.getByRole('tab', { name: 'Paused 2' }));
+    expect(screen.getByRole('button', { name: /Builder, Writes and ships code, Paused/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.type(screen.getByLabelText('Agent name'), 'Scout');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Scout' }));
+    await user.click(screen.getAllByRole('button', { name: 'Permissions' }).at(-1)!);
+    expect(onNavigate).toHaveBeenCalledWith('Permissions');
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows loading cards and the empty note', () => {
+    const loading = render(<AgentAgentsScreen loading />);
+    expect(loading.getByLabelText('Loading agents')).toBeInTheDocument();
+    loading.unmount();
+    render(<AgentAgentsScreen empty />);
+    expect(screen.getByText('No agents yet')).toBeInTheDocument();
   });
 });

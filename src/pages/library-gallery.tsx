@@ -119,7 +119,37 @@ export function LibraryGallery() {
           {!HAND.has(slug) && Comp != null && slug === 'approval-card' ? (
             <Comp title="Send campaign email" description="October product update · Newsletter" risk="medium" details={[{ label: 'Subject', value: "What's new in October" }, { label: 'Send', value: 'Today, 9:00 AM' }]} />
           ) : null}
-          {!HAND.has(slug) && Comp != null && !['data-table', 'filter-menu', 'pagination', 'decision-inbox', 'calendar', 'stat-card', 'chat-composer', 'approval-card'].includes(slug) ? (
+          {!HAND.has(slug) && Comp != null && slug === 'integration-picker' ? (
+            <Comp
+              appName="affectUI"
+              defaultSelected="linear"
+              integrations={[
+                { id: 'linear', name: 'Linear', domain: 'linear.app', category: 'Project management', description: 'Turn requests from chat into issues and keep their status in sync both ways.', features: ['Create issues from any message', 'Two-way status sync', 'Link issues to customers'], connected: true },
+                { id: 'notion', name: 'Notion', domain: 'notion.so', category: 'Docs & wiki', connected: true },
+                { id: 'stripe', name: 'Stripe', domain: 'stripe.com', category: 'Payments', connected: true },
+                { id: 'figma', name: 'Figma', domain: 'figma.com', category: 'Design', connected: false },
+                { id: 'hubspot', name: 'HubSpot', domain: 'hubspot.com', category: 'CRM', connected: false },
+                { id: 'shopify', name: 'Shopify', domain: 'shopify.com', category: 'Commerce', connected: false },
+                { id: 'airtable', name: 'Airtable', domain: 'airtable.com', category: 'Databases', connected: false },
+                { id: 'webflow', name: 'Webflow', domain: 'webflow.com', category: 'Website', connected: false },
+                { id: 'vercel', name: 'Vercel', domain: 'vercel.com', category: 'Developer tools', connected: false },
+                { id: 'clickup', name: 'ClickUp', domain: 'clickup.com', category: 'Project management', connected: false },
+              ]}
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && slug === 'trend-chart' ? (
+            <Comp
+              label="AI spend"
+              labels={['Mar 3', 'Mar 4', 'Mar 5', 'Mar 6', 'Mar 7', 'Mar 8', 'Mar 9']}
+              tooltipLabels={['Tue, Mar 3', 'Wed, Mar 4', 'Thu, Mar 5', 'Fri, Mar 6', 'Sat, Mar 7', 'Sun, Mar 8', 'Mon, Mar 9']}
+              series={[
+                { label: 'This period', values: [435, 390, 410, 460, 440, 480, 500] },
+                { label: 'Last period', values: [378, 360, 370, 390, 400, 410, 420], previous: true },
+              ]}
+              variant="line"
+            />
+          ) : null}
+          {!HAND.has(slug) && Comp != null && !['data-table', 'filter-menu', 'pagination', 'decision-inbox', 'calendar', 'stat-card', 'chat-composer', 'approval-card', 'integration-picker', 'trend-chart'].includes(slug) ? (
             <Comp
               title={current.name}
               name={current.name}

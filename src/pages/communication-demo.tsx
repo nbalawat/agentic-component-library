@@ -193,7 +193,15 @@ function CommunicationDemo() {
   const [isVideoCallActive, setIsVideoCallActive] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [alerts, setAlerts] = useState([
+  const [alerts, setAlerts] = useState<Array<{
+    id: string;
+    message: string;
+    type: 'info' | 'success' | 'warning' | 'error' | 'maintenance' | 'announcement';
+    severity: 'low' | 'medium' | 'high' | 'critical';
+    dismissible: boolean;
+    title?: string;
+    actions?: { id: string; label: string; variant: 'link'; handler: () => void }[];
+  }>>([
     {
       id: '1',
       message: 'System maintenance scheduled for tonight 2-4 AM EST',
@@ -275,7 +283,7 @@ function CommunicationDemo() {
       ? 'negative'
       : 'neutral';
     
-    return { sentiment, confidence: 0.85 };
+    return { sentiment: sentiment as 'positive' | 'negative' | 'neutral', confidence: 0.85 };
   };
 
   const renderTabContent = () => {

@@ -181,11 +181,12 @@ export const ProcessTimeline: React.FC<ProcessTimelineProps> = ({
   showEventTypes = ['milestone', 'task', 'decision', 'error', 'warning', 'info', 'agent_action'],
   showLiveUpdates = true,
   highlightCriticalPath = false,
-  groupBy = 'none',
+  groupBy: groupByProp = 'none',
   className = ''
 }) => {
   const [selectedEvent, setSelectedEvent] = useState<string | null>(null);
   const [timeRange, setTimeRange] = useState<'all' | '1h' | '24h' | '7d' | '30d'>('24h');
+  const [groupBy, setGroupBy] = useState(groupByProp);
 
   const filteredEvents = useMemo(() => {
     let filtered = events.filter(event => showEventTypes.includes(event.type));

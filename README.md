@@ -1,15 +1,35 @@
 # Agent UI Component Library
 
-A comprehensive React component library designed for building AI agent interfaces and agentic experiences.
+Owned React 18 component library for agent products. The gallery opens on the 207-component catalog. Affect UI is a public behavior reference only; this repo does not depend on Affect UI packages.
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Visit `http://localhost:5173` to see the components in action.
+Visit `http://localhost:5173` to see the library gallery, the multi-agent run demo, the chat thread, and the control room.
+
+## Library
+
+```tsx
+import { AgentTree, nestAgents, formatCost } from './src';
+```
+
+- Catalog and specs: `docs/catalog.md`, `docs/specs/`
+- Public API: `docs/api.md`
+- Family notes: `docs/families.md`
+
+## Tests
+
+```bash
+npm run typecheck
+npm test
+npm run test:visual
+```
+
+## Existing demo components
 
 ## 📦 Components Overview
 

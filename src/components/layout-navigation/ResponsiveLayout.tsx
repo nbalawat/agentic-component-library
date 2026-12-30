@@ -135,6 +135,7 @@ interface ResponsiveStackProps {
     md?: 'row' | 'column';
     lg?: 'row' | 'column';
     xl?: 'row' | 'column';
+    '2xl'?: 'row' | 'column';
   };
   spacing?: string | number;
   className?: string;
@@ -177,6 +178,7 @@ interface ResponsiveContainerProps {
     md?: string;
     lg?: string;
     xl?: string;
+    '2xl'?: string;
   };
   className?: string;
 }

@@ -1,0 +1,87 @@
+import { useMemo, useState } from 'react';
+import catalog from '../library/catalog.json';
+import * as Library from '../components/library';
+import { AgentTree } from '../components/agents/agent-tree';
+import { AgentLanes } from '../components/agents/agent-lanes';
+import { AgentPlan } from '../components/agents/agent-plan';
+import { AgentSteering } from '../components/agents/agent-steering';
+import { DelegateBoard } from '../components/agents/delegate-board';
+import type { TreeAgent } from '../lib/tree';
+
+const sampleRoot: TreeAgent = {
+  id: 'lead',
+  name: 'Orchestrator',
+  model: 'Opus',
+  task: 'Launch the pricing page',
+  status: 'running',
+  cost: 0.42,
+  started: Date.now() - 80_000,
+  children: [
+    { id: 'research', name: 'Researcher', task: 'Compare competitors', status: 'done', cost: 0.29, started: Date.now() - 70_000, ended: Date.now() - 25_000, children: [
+      { id: 'sources', name: 'Scout', task: 'Collect sources', status: 'done', cost: 0.08, started: Date.now() - 68_000, ended: Date.now() - 40_000 },
+    ] },
+    { id: 'build', name: 'Coder', task: 'Build the page', status: 'waiting', ask: 'Publish the draft?', cost: 0.18, started: Date.now() - 60_000 },
+  ],
+};
+
+const registry = Library as unknown as Record<string, (props: Record<string, unknown>) => JSX.Element | null>;
+
+function exportName(name: string) {
+  return name.split(/[^A-Za-z0-9]+/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join('');
+}
+
+const HAND = new Set(['agent-tree', 'agent-lanes', 'agent-plan', 'agent-steering', 'delegate-board']);
+
+export function LibraryGallery() {
+  const [query, setQuery] = useState('');
+  const [slug, setSlug] = useState('agent-tree');
+  const [dark, setDark] = useState(false);
+  const items = useMemo(() => catalog.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())), [query]);
+  const current = catalog.find((item) => item.slug === slug) ?? catalog[0];
+  const Comp = registry[exportName(current.name)];
+
+  return (
+    <div className={dark ? 'dark min-h-screen bg-slate-950 text-slate-100' : 'min-h-screen bg-slate-50 text-slate-900'} data-theme={dark ? 'dark' : 'default'}>
+      <div className="mx-auto grid max-w-7xl gap-4 p-4 lg:grid-cols-[260px_1fr]">
+        <aside className="rounded-xl border bg-white p-3 dark:bg-slate-900">
+          <input aria-label="Search components" className="mb-2 h-9 w-full rounded-md border px-2 text-sm" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <button type="button" className="mb-2 text-sm text-accent" onClick={() => setDark((value) => !value)}>{dark ? 'Light theme' : 'Dark theme'}</button>
+          <div className="max-h-[70vh] space-y-1 overflow-auto">
+            {items.map((item) => (
+              <button key={item.slug} type="button" className={`block w-full rounded px-2 py-1 text-left text-sm ${item.slug === slug ? 'bg-blue-50 text-blue-700' : ''}`} onClick={() => setSlug(item.slug)}>
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </aside>
+        <main className="space-y-4">
+          <h1 className="text-xl font-semibold">{current.name}</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{current.summary}</p>
+          {slug === 'agent-tree' ? <AgentTree root={sampleRoot} onSelect={() => undefined} onResolve={() => undefined} /> : null}
+          {slug === 'agent-lanes' ? <AgentLanes agents={[{ id: 'research', name: 'Researcher' }]} tasks={[{ id: 't1', agentId: 'research', title: 'Compare pricing', status: 'running', start: Date.now() - 20_000 }]} /> : null}
+          {slug === 'agent-plan' ? <AgentPlan title="Plan" defaultSteps={[{ id: '1', title: 'Draft the memo' }]} onRun={() => undefined} /> : null}
+          {slug === 'agent-steering' ? <AgentSteering title="Run" steps={[{ id: '1', title: 'Draft', status: 'active' }]} queue={[]} onQueue={() => undefined} /> : null}
+          {slug === 'delegate-board' ? <DelegateBoard agents={[{ id: 'a', name: 'Writer' }]} tasks={[{ id: 't', title: 'Write notes', estimate: 12 }]} onAssign={() => undefined} /> : null}
+          {!HAND.has(slug) && Comp ? (
+            <Comp
+              title={current.name}
+              name={current.name}
+              label={current.name}
+              code={'const run = true;'}
+              columns={[{ key: 'name', label: 'Name' }]}
+              rows={[{ id: 'r1', name: 'Researcher' }]}
+              steps={[{ id: 's1', title: 'Collect sources', status: 'done' }]}
+              agents={[{ id: 'a1', name: 'Researcher', status: 'running', task: 'Compare pricing' }]}
+              tasks={[{ id: 't1', title: 'Compare pricing', status: 'running' }]}
+              items={[{ id: 'i1', title: 'First item', status: 'done' }]}
+              root={{ id: 'root', name: 'Root', status: 'running', children: [{ id: 'c1', name: 'Child', status: 'done' }] }}
+              data={[{ value: 3 }, { value: 6 }, { value: 4 }]}
+              checked={false}
+              onCheckedChange={() => undefined}
+            />
+          ) : null}
+        </main>
+      </div>
+    </div>
+  );
+}

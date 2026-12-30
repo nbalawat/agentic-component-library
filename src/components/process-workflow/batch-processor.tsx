@@ -48,7 +48,7 @@ export interface BatchProcessorProps {
   job: BatchJob;
   onJobAction?: (action: 'start' | 'pause' | 'resume' | 'cancel' | 'retry') => void;
   onItemAction?: (itemId: string, action: 'retry' | 'skip' | 'inspect') => void;
-  onSettingsChange?: (settings: Partial<BatchJob['settings']>) => void;
+  onSettingsChange?: (settings: Partial<BatchJob>) => void;
   showItemDetails?: boolean;
   showLogs?: boolean;
   refreshInterval?: number;

@@ -9,7 +9,9 @@ import { AgentRecap } from '../../src/components/library/agent-recap';
 import { ChatComposer } from '../../src/components/library/chat-composer';
 import { ComputerUse } from '../../src/components/library/computer-use';
 import { CollaborationStream } from '../../src/components/library/collaboration-stream';
+import { CompactBreakdown } from '../../src/components/library/compact-breakdown';
 import { ContextWindow } from '../../src/components/library/context-window';
+import { ModelUsage } from '../../src/components/library/model-usage';
 import { LatencyRange } from '../../src/components/library/latency-range';
 import { RunTransit } from '../../src/components/library/run-transit';
 import { RunWindow } from '../../src/components/library/run-window';
@@ -256,6 +258,33 @@ describe('brief criteria that must stay observable', () => {
     await user.click(screen.getByRole('button', { name: /Files/ }));
     await user.click(screen.getByRole('button', { name: 'Remove pricing-table.csv' }));
     expect(onRemoveItem).toHaveBeenCalledWith('csv');
+  });
+
+  it('Compact Breakdown highlights a focused row and rolls the total to that part', async () => {
+    const user = userEvent.setup();
+    render(<CompactBreakdown title="Revenue by channel" items={[{ name: 'Direct', value: 40 }, { name: 'Search', value: 60 }]} />);
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', { name: /Direct/ })).toHaveFocus();
+    expect(screen.getByText('40')).toBeInTheDocument();
+  });
+
+  it('Model Usage walks company bars with arrows and Escape closes the card', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelUsage
+        title="This week"
+        companies={[
+          { name: 'OpenAI', models: [{ name: 'GPT', tokens: 40 }] },
+          { name: 'Anthropic', models: [{ name: 'Claude', tokens: 60 }] },
+        ]}
+      />,
+    );
+    screen.getByLabelText('This week bars').focus();
+    await user.keyboard('{End}');
+    expect(screen.getByText('Claude 60')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Claude 60')).not.toBeInTheDocument();
   });
 
   it('chart cards switch to the still end state when motion is reduced', async () => {

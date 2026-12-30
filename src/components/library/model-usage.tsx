@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type ModelUsageProps = {
@@ -31,6 +32,8 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
   const measures = Array.isArray(metrics) && metrics.length ? metrics.map(String) : [...METRICS];
   const [metric, setMetric] = useState(measures[0] ?? 'tokens');
   const [hot, setHot] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const reduced = usePrefersReducedMotion();
   const groups = asRecords(companies).map((company) => ({
     name: text(company.name, 'Company'),
     parts: asRecords(company.models ?? company.parts).map((part) => ({ name: text(part.name, 'Model'), value: usageOf(part, metric) })),
@@ -38,7 +41,7 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
   const max = Math.max(1, ...groups.map((group) => group.parts.reduce((sum, part) => sum + part.value, 0)));
   const total = groups.reduce((sum, group) => sum + group.parts.reduce((partSum, part) => partSum + part.value, 0), 0);
   return (
-    <section aria-label={title} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'rise'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         {measures.length > 1 ? (
@@ -53,7 +56,21 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
       </div>
       <p className="mt-1 text-sm tabular-nums">{total.toLocaleString()} {metric}</p>
       {groups.length ? (
-        <ul className="mt-3 space-y-3">
+        <ul
+          className="mt-3 space-y-3 outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+          tabIndex={0}
+          aria-label={`${title} bars`}
+          onKeyDown={(event) => {
+            if (!groups.length) return;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
+              event.preventDefault();
+              const next = event.key === 'Home' ? 0 : event.key === 'End' ? groups.length - 1 : event.key === 'ArrowRight' ? Math.min(groups.length - 1, cursor + 1) : Math.max(0, cursor - 1);
+              setCursor(next);
+              setHot(groups[next].name);
+            }
+            if (event.key === 'Escape') setHot(null);
+          }}
+        >
           {groups.map((group) => {
             const groupTotal = group.parts.reduce((sum, part) => sum + part.value, 0);
             return (

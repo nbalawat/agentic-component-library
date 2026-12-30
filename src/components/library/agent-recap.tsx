@@ -222,7 +222,8 @@ export function AgentRecap({
                     <p className="mt-1 text-xs text-slate-500">
                       <time dateTime={new Date(event.at).toISOString()}>{new Date(event.at).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}</time>
                     </p>
-                    <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                    <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+                      <span className="text-xs text-slate-500">{resolved ? (event.kind === 'failed' ? 'Fixed' : event.kind === 'needs' ? 'Approved' : 'Done') : event.kind === 'failed' ? 'Failed' : event.kind === 'needs' ? 'Needs you' : 'Done'}</span>
                       {resolved ? (
                         <button
                           type="button"

@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/button';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 
 export type ChatModel = { id: string; name: string; description?: string };
 export type ChatApp = { id: string; name: string };
@@ -71,6 +72,7 @@ export function ChatComposer({
   const [live, setLive] = useState(`${models[0]?.name ?? 'Auto'} selected`);
   const [mentionOpen, setMentionOpen] = useState(false);
   const modelList = useRef<HTMLUListElement>(null);
+  const reduced = usePrefersReducedMotion();
   useEffect(() => {
     if (open === 'model') modelList.current?.focus();
   }, [open]);
@@ -131,6 +133,8 @@ export function ChatComposer({
     } else if (event.key === 'Escape') {
       event.preventDefault();
       close();
+    } else if (event.key === 'Tab') {
+      close();
     }
   };
 
@@ -138,6 +142,7 @@ export function ChatComposer({
 
   return (
     <form
+      data-motion={reduced ? 'still' : 'morph'}
       className={cn('max-w-[560px] overflow-hidden rounded-2xl border bg-white dark:bg-slate-900', className)}
       onSubmit={(event: FormEvent) => {
         event.preventDefault();

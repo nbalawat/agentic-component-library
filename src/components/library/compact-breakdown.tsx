@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/cn';
+import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, num, text } from './chart-data';
 
 export type CompactBreakdownProps = {
@@ -29,8 +30,11 @@ export function CompactBreakdown({ items, title = 'Breakdown', periods, period, 
     if (period === undefined) setInner(id);
     onPeriodChange?.(id);
   };
+  const reduced = usePrefersReducedMotion();
+  const [hot, setHot] = useState<string | null>(null);
+  const shownTotal = hot ? rows.find((row) => row.name === hot)?.value ?? total : total;
   return (
-    <section aria-label={title} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'glide'} className={cn('max-w-[360px] rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         {options.length ? (
@@ -57,19 +61,19 @@ export function CompactBreakdown({ items, title = 'Breakdown', periods, period, 
           </div>
         ) : null}
       </div>
-      <p className="mt-1 text-sm tabular-nums" aria-hidden>{shown(total)} <span className="text-xs text-slate-500">{totalLabel}</span></p>
+      <p className="mt-1 text-sm tabular-nums" aria-hidden>{shown(shownTotal)} <span className="text-xs text-slate-500">{hot ?? totalLabel}</span></p>
       <p className="sr-only">{title}: {shown(total)}{delta !== undefined ? `, ${delta > 0 ? 'up' : 'down'} ${Math.abs(delta)}% against the previous period` : ''}</p>
       {delta !== undefined ? <p className={cn('text-xs', delta >= 0 ? 'text-emerald-700' : 'text-rose-700')}>{delta >= 0 ? 'Up' : 'Down'} {Math.abs(delta)}%</p> : null}
       {rows.length ? (
         <ul className="mt-3 space-y-2">
           {rows.map((row) => (
             <li key={row.name}>
-              <button type="button" className="flex w-full justify-between text-sm">
+              <button type="button" className={cn('flex w-full justify-between text-sm', hot && hot !== row.name && 'opacity-40')} onFocus={() => setHot(row.name)} onBlur={() => setHot(null)} onMouseEnter={() => setHot(row.name)} onMouseLeave={() => setHot(null)}>
                 <span>{row.name}</span>
                 <span className="text-slate-500">{shown(row.value)}{typeof format === 'function' ? '' : ` · ${total ? Math.round((row.value / total) * 100) : 0}%`}</span>
               </button>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
-                <span className="block h-full rounded-full bg-sky-500" style={{ width: `${(row.value / max) * 100}%` }} />
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700" aria-hidden>
+                <span className={cn('block h-full rounded-full bg-sky-500', !reduced && 'transition-[width] duration-300')} style={{ width: `${(row.value / max) * 100}%` }} />
               </div>
             </li>
           ))}

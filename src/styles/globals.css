@@ -22,6 +22,21 @@ html.dark, html[data-theme="dark"] {
   --color-muted: 148 163 184;
   color-scheme: dark;
 }
+.ui-as {
+  --ui-as-bg: 248 250 252;
+  --ui-as-fg: 15 23 42;
+  --ui-as-panel: 255 255 255;
+  --ui-as-border: 226 232 240;
+  background: rgb(var(--ui-as-bg));
+  color: rgb(var(--ui-as-fg));
+}
+html.dark .ui-as, html[data-theme="dark"] .ui-as, .dark .ui-as {
+  --ui-as-bg: 15 23 42;
+  --ui-as-fg: 241 245 249;
+  --ui-as-panel: 30 41 59;
+  --ui-as-border: 51 65 85;
+}
+html[data-shell="flat"] .ui-as { border-radius: 0; }
 .sr-only {
   position: absolute;
   width: 1px;

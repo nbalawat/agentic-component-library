@@ -39,6 +39,7 @@ function AgentCard({
   onToggle,
   onSelect,
   onOpenResolve,
+  resolveOpen,
   reduced,
 }: {
   agent: TreeAgent;
@@ -49,6 +50,7 @@ function AgentCard({
   onToggle: (id: string) => void;
   onSelect?: (agent: TreeAgent) => void;
   onOpenResolve: (agent: TreeAgent) => void;
+  resolveOpen?: string | null;
   reduced: boolean;
 }) {
   const children = agent.children ?? [];
@@ -89,7 +91,7 @@ function AgentCard({
                 <button
                   type="button"
                   className="rounded-full"
-                  aria-expanded={false}
+                  aria-expanded={resolveOpen === agent.id}
                   aria-haspopup="dialog"
                   onClick={(event) => {
                     event.stopPropagation();
@@ -164,6 +166,7 @@ function AgentCard({
               onToggle={onToggle}
               onSelect={onSelect}
               onOpenResolve={onOpenResolve}
+              resolveOpen={resolveOpen}
               reduced={reduced}
             />
           ))}
@@ -245,6 +248,7 @@ export function AgentTree({
           onToggle={toggle}
           onSelect={onSelect}
           onOpenResolve={setActive}
+          resolveOpen={active?.id ?? null}
           reduced={reduced}
         />
       </div>

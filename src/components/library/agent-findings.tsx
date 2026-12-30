@@ -1,6 +1,8 @@
 import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { Badge, statusTone } from '../../ui/badge';
+import { statusLabel } from '../../lib/format';
+import { asItems, itemId, itemStatus, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type AgentFindingsProps = {
   agents?: unknown[];
@@ -13,18 +15,24 @@ export type AgentFindingsProps = {
   children?: React.ReactNode;
 };
 
-export function AgentFindings(props: AgentFindingsProps) {
+export function AgentFindings({ findings, title = 'Findings', className, onOpen }: AgentFindingsProps) {
+  const rows = asItems(findings);
   return (
-    <FamilyView
-      name="Agent Findings"
-      slug="agent-findings"
-      family="list"
-      summary="A swarm of agents checking something \u2013 one calm row per agent with its progress, and their findings sliding into a short feed as they're found"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={title} className={className}>
+      <ul className="space-y-2 text-sm">
+        {rows.map((finding, index) => {
+          const status = itemStatus(finding);
+          return (
+            <li key={itemId(finding, index)}>
+              <button type="button" className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left" onClick={() => onOpen?.(finding)}>
+                <span>{itemTitle(finding)}</span>
+                {status ? <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </ProductCard>
   );
 }
 

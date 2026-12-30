@@ -1,6 +1,8 @@
 import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { Badge, statusTone } from '../../ui/badge';
+import { statusLabel } from '../../lib/format';
+import { asItems, itemId, itemStatus, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type ToolCallsNetworkProps = {
   calls?: unknown[];
@@ -20,18 +22,23 @@ export type ToolCallsNetworkProps = {
   children?: React.ReactNode;
 };
 
-export function ToolCallsNetwork(props: ToolCallsNetworkProps) {
+export function ToolCallsNetwork({ calls, title = 'Calls', className }: ToolCallsNetworkProps) {
+  const rows = asItems(calls);
+  const fallback = [{ id: 'c1', title: 'search_web', status: 'done' }, { id: 'c2', title: 'write_doc', status: 'running' }];
   return (
-    <FamilyView
-      name="Tool Calls Network"
-      slug="tool-calls-network"
-      family="list"
-      summary="Every LLM and tool call of an agent run as rows, like the Network tab of DevTools \u2013 a waterfall per call, filters, sorting, and each call's request, response and retries as JSON"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={title} className={className}>
+      <ol className="space-y-2">
+        {(rows.length ? rows : fallback).map((call, index) => {
+          const status = itemStatus(call) ?? 'done';
+          return (
+            <li key={itemId(call, index)} className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm">
+              <span className="font-mono text-xs">{itemTitle(call)}</span>
+              <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge>
+            </li>
+          );
+        })}
+      </ol>
+    </ProductCard>
   );
 }
 

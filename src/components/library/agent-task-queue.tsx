@@ -1,6 +1,8 @@
 import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import { Badge, statusTone } from '../../ui/badge';
+import { statusLabel } from '../../lib/format';
+import { asItems, itemId, itemStatus, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type AgentTaskQueueProps = {
   jobs?: unknown[];
@@ -20,18 +22,25 @@ export type AgentTaskQueueProps = {
   children?: React.ReactNode;
 };
 
-export function AgentTaskQueue(props: AgentTaskQueueProps) {
+export function AgentTaskQueue({ jobs, label = 'Tasks', className }: AgentTaskQueueProps) {
+  const rows = asItems(jobs);
   return (
-    <FamilyView
-      name="Agent Task Queue"
-      slug="agent-task-queue"
-      family="panel"
-      summary="The jobs waiting for one agent as a stack of cards \u2013 what it is on, what comes next and how long each takes, opening into a list you can reorder"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={label} className={className}>
+      <ol className="space-y-2">
+        {rows.map((job, index) => {
+          const status = itemStatus(job);
+          return (
+            <li key={itemId(job, index)} className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm">
+              <span>
+                <span className="font-medium">{itemTitle(job)}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">{String(job.agent ?? job.owner ?? 'Unassigned')}</span>
+              </span>
+              {status ? <Badge tone={statusTone(status)}>{statusLabel(status)}</Badge> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </ProductCard>
   );
 }
 

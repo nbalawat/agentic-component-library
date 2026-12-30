@@ -13,6 +13,9 @@ describe('representative screens', () => {
     render(<AIChatRunScreen onApprove={onApprove} />);
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onApprove).toHaveBeenCalledWith('approve');
+    expect(screen.getByText('Nothing needs you.')).toBeInTheDocument();
+    expect(screen.getByText(/Wait for approval/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 
   it('sends a chat message from the agents chat screen', async () => {

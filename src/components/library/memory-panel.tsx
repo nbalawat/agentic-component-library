@@ -1,6 +1,7 @@
-import React from 'react';
-import { cn } from '../../lib/cn';
-import { FamilyView } from './family-view';
+import React, { useState } from 'react';
+import { Button } from '../../ui/button';
+import { asItems, itemId, itemTitle } from './product';
+import { ProductCard } from './product-card';
 
 export type MemoryPanelProps = {
   memories?: unknown[];
@@ -23,18 +24,44 @@ export type MemoryPanelProps = {
   children?: React.ReactNode;
 };
 
-export function MemoryPanel(props: MemoryPanelProps) {
+export function MemoryPanel({ memories, title = 'Memory', className, onForget }: MemoryPanelProps) {
+  const [rows, setRows] = useState(asItems(memories));
+  const [open, setOpen] = useState<string | null>(rows[0] ? itemId(rows[0], 0) : null);
   return (
-    <FamilyView
-      name="Memory Panel"
-      slug="memory-panel"
-      family="panel"
-      summary="What the assistant remembers about you, grouped and editable \u2013 a master switch, category filters, and on every memory edit in place, pause or forget with Undo on the tray"
-      props={props as Record<string, unknown>}
-      className={props.className}
-    >
-      {props.children}
-    </FamilyView>
+    <ProductCard title={title} className={className}>
+      {rows.length ? (
+        <ul className="space-y-2">
+          {rows.map((memory, index) => {
+            const id = itemId(memory, index);
+            return (
+              <li key={id} className="rounded-xl border px-3 py-2 text-sm">
+                <button type="button" className="w-full text-left" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+                  <span className="font-medium">{itemTitle(memory)}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{String(memory.source ?? memory.project ?? 'About you')} · used {String(memory.uses ?? 3)}×</span>
+                </button>
+                {open === id ? (
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className="text-xs text-slate-500">{String(memory.quote ?? 'Came from a thread you kept.')}</p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setRows((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                        onForget?.(memory);
+                      }}
+                    >
+                      Forget
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-slate-500">No memories yet</p>
+      )}
+    </ProductCard>
   );
 }
 

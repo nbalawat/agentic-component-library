@@ -3,7 +3,7 @@ import type { TreeAgent } from '../lib/tree';
 import type { PlanStep } from '../components/agents/agent-plan';
 import type { LaneAgent, LaneTask } from '../components/agents/agent-lanes';
 
-export type ScreenUser = { name: string; avatar?: string };
+export type ScreenUser = { name: string; avatar?: string; email?: string };
 
 export type ScreenBaseProps = {
   workspace?: string;
@@ -58,8 +58,11 @@ export type OrchestrationAgent = {
   start?: number;
   end?: number;
   cost?: number;
+  tokens?: string;
+  duration?: string;
   ask?: string;
   error?: string;
+  retryOf?: string;
   tasks?: { id: string; title: string; status?: string }[];
   context?: string;
 };
@@ -75,6 +78,9 @@ export type AccountRow = {
   fit?: number;
   domain?: string;
   industry?: string;
+  founded?: number;
+  stage?: string;
+  logo?: string;
 };
 
 export type ActivityItem = {
@@ -86,6 +92,9 @@ export type ActivityItem = {
   by: 'auto' | 'approved';
   undone?: boolean;
   final?: string;
+  preview?: string;
+  cost?: string;
+  rule?: string;
 };
 
 export type NamedItem = { id: string; title?: string; name?: string; status?: string; detail?: string; description?: string };

@@ -14,6 +14,7 @@ export type ModelUsageProps = {
   previous?: unknown;
   kinds?: unknown;
   onPick?: (name: string) => void;
+  picked?: string | null;
   className?: string;
   children?: React.ReactNode;
 };
@@ -28,7 +29,7 @@ function usageOf(part: Record<string, unknown>, metric: string) {
   return num(usage.tokens, num(part.value, num(part.usage)));
 }
 
-export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, className, children }: ModelUsageProps) {
+export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, picked, className, children }: ModelUsageProps) {
   const measures = Array.isArray(metrics) && metrics.length ? metrics.map(String) : [...METRICS];
   const [metric, setMetric] = useState(measures[0] ?? 'tokens');
   const [hot, setHot] = useState<string | null>(null);
@@ -87,7 +88,8 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
                         type="button"
                         aria-label={`Ask about ${part.name}`}
                         title={`${part.name} ${part.value}`}
-                        className="h-full"
+                        className={cn('h-full', picked === part.name && 'ring-2 ring-sky-500 ring-offset-1')}
+                        data-picked={picked === part.name ? 'true' : undefined}
                         style={{ width: `${(part.value / max) * 100}%`, background: COLORS[index % COLORS.length] }}
                         onClick={() => onPick(part.name)}
                       />

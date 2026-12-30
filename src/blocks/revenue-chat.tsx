@@ -75,6 +75,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
   const [drag, setDrag] = useState<{ caption: string; from: number; labels: string[]; current: number[] } | null>(null);
   const [highlight, setHighlight] = useState(0);
   const [copied, setCopied] = useState('');
+  const [bar, setBar] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,7 +101,16 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
   };
 
   return (
-    <section aria-label="Revenue chat" className={cn('mx-auto flex h-[720px] max-w-[760px] flex-col', className)}>
+    <section
+      aria-label="Revenue chat"
+      className={cn('mx-auto flex h-[720px] max-w-[760px] flex-col', className)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || (!pick && !drag)) return;
+        setPick(null);
+        setDrag(null);
+        setBar(null);
+      }}
+    >
       <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto p-3 pb-6">
         {loading ? <Skeleton /> : null}
         {empty && !turns.length ? (
@@ -146,11 +156,14 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
                     <ModelUsage
                       title={turn.caption ?? 'Split'}
                       companies={(turn.chart.groups ?? []).map((group) => ({ name: group.name, models: group.parts }))}
+                      picked={bar}
                       onPick={(name) => {
                         const part = (turn.chart?.groups ?? []).flatMap((group) => group.parts).find((item) => item.name === name);
+                        setBar(name);
                         openPick(turn.caption ?? 'Split', 0, 0, [name], [part?.value ?? 0]);
                       }}
                     />
+                    <p className="mt-1 text-xs text-slate-500">Tap a bar to ask about it, or focus a bar and press Enter.</p>
                   </div>
                 ) : turn.chart ? (
                   <div className="relative mt-2">
@@ -254,7 +267,10 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
               void ask(field.value, { chart: pick.caption, from: pick.from, to: pick.to, label, detail });
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') setPick(null);
+              if (event.key === 'Escape') {
+                setPick(null);
+                setBar(null);
+              }
             }}
           >
             <label className="block text-sm">

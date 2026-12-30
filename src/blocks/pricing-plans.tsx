@@ -69,7 +69,10 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
           onKeyDown={(event) => {
             if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {
               event.preventDefault();
-              setBilling(event.key === 'ArrowLeft' || event.key === 'Home' ? 'monthly' : 'yearly');
+              const order = ['monthly', 'yearly'] as const;
+              const stepped = event.key === 'ArrowLeft' || event.key === 'Home' ? 'monthly' : 'yearly';
+              setBilling(stepped);
+              event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[order.indexOf(stepped)]?.focus();
             }
           }}
         >

@@ -237,6 +237,7 @@ describe('remaining brief criteria that tests must observe', () => {
     render(<AgentTree root={tree} now={10_000} onSelect={onSelect} />);
     await user.click(screen.getByRole('treeitem', { name: 'Researcher: Done' }));
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'research' }));
+    expect(screen.getByRole('treeitem', { name: 'Researcher: Done' })).toHaveAttribute('aria-selected', 'true');
     renderBlock('Run Inspector');
     await user.click(screen.getByRole('treeitem', { name: /Coder:/ }));
     expect(screen.getByLabelText('Numbers for Coder')).toBeInTheDocument();

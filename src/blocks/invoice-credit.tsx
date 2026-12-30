@@ -105,7 +105,7 @@ export function InvoiceCredit({
       </div>
       <div className="relative pt-12">
       <Card role="tabpanel" aria-hidden={sheet !== 'invoice'} {...(sheet !== 'invoice' ? { inert: '' } : {})} className={cn('bg-white p-5 shadow-md dark:bg-slate-900', sheet !== 'invoice' && 'absolute inset-x-6 top-0 z-0 h-10 overflow-hidden rounded-t-xl px-4 py-2 shadow-sm', sheet === 'invoice' && 'relative z-10', !reduced && 'transition-all duration-300')} data-sheet="invoice" data-tucked={sheet !== 'invoice' ? 'true' : 'false'}>
-        <p className="text-xs uppercase tracking-wide text-slate-400">Invoice</p>
+        <p className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">Invoice</p>
         {sheet === 'invoice' ? <>
         <div className={cn('mt-3 grid gap-4', narrow ? 'grid-cols-1' : 'grid-cols-2')}>
           <div><h3 className="text-xs uppercase text-slate-500">From</h3><p className="font-medium">{seller.name}</p>{seller.lines.map((line) => <p key={line} className="text-sm text-slate-500">{line}</p>)}</div>
@@ -145,7 +145,7 @@ export function InvoiceCredit({
         </> : null}
       </Card>
       <Card role="tabpanel" aria-hidden={sheet !== 'credit'} {...(sheet !== 'credit' ? { inert: '' } : {})} className={cn('bg-white p-5 shadow-md dark:bg-slate-900', sheet !== 'credit' && 'absolute inset-x-6 top-0 z-0 h-10 overflow-hidden rounded-t-xl px-4 py-2 shadow-sm', sheet === 'credit' && 'relative z-10', !reduced && 'transition-all duration-300')} data-sheet="credit" data-tucked={sheet !== 'credit' ? 'true' : 'false'}>
-        <p className="text-xs uppercase tracking-wide text-slate-400">Credit note</p>
+        <p className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">Credit note</p>
         {sheet === 'credit' ? <>
         <p className="mt-2 text-sm">Credit note {creditNo} · related invoice {invoiceNo}</p>
         <ul className="mt-3 space-y-2">

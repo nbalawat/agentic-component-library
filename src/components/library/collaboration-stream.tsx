@@ -167,7 +167,7 @@ export function CollaborationStream({
             const writing = Boolean(message.typing) || (typing && index === visible.length - 1 && !mine);
             const files = asRecords(message.attachments);
             return (
-              <li key={id} ref={(node) => { nodes.current[id] = node; }} data-lit={lit === id ? 'true' : undefined} className={cn('flex flex-col', mine ? 'items-end' : 'items-start', !reduced && 'transition-opacity', focus && text(message.from) !== focus && text(message.to) !== focus && 'opacity-40', lit === id && 'rounded-2xl ring-2 ring-sky-400')}>
+              <li key={id} ref={(node) => { nodes.current[id] = node; }} data-lit={lit === id ? 'true' : undefined} className={cn('flex flex-col', mine ? 'items-end' : 'items-start', !reduced && 'transition-opacity', ((focus && text(message.from) !== focus && text(message.to) !== focus) || (picked && picked !== id)) && 'opacity-40', lit === id && 'rounded-2xl ring-2 ring-sky-400')}>
                 <button
                   type="button"
                   aria-label={`${nameOf(from)}${message.to ? ` to ${nameOf(text(message.to))}` : ''}${when ? `, ${when}` : ''}: ${text(message.text)}`}
@@ -185,7 +185,7 @@ export function CollaborationStream({
                     {nameOf(from)}{message.to ? ` to ${nameOf(text(message.to))}` : ''}{when ? ` · ${when}` : ''}
                     {kind === 'handoff' ? ' · Handoff' : ''}
                     {kind === 'question' ? ' · Needs you' : ''}
-                    {writing ? <span className={cn(!reduced && 'animate-pulse')}> · Writing…</span> : null}
+                    {writing ? <span className={cn(!reduced && 'shimmer-slide')}> · Writing…</span> : null}
                   </p>
                   <p>{markText(text(message.text), logoMap)}</p>
                   {picked === id && message.details ? <p className="mt-1 text-xs opacity-80">{String(message.details)}</p> : null}

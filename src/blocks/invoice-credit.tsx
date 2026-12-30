@@ -73,7 +73,7 @@ export function InvoiceCredit({
   }, []);
 
   return (
-    <div ref={ref} className={cn('space-y-3 dark:text-slate-100', className)}>
+    <section ref={ref} aria-label="Invoice and credit note" className={cn('space-y-3 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Documents" className="relative inline-flex rounded-lg bg-slate-100 p-1">
           <span
@@ -118,7 +118,7 @@ export function InvoiceCredit({
           {period ? <div><dt className="text-xs uppercase text-slate-400">Billing period</dt><dd>{period}</dd></div> : null}
         </dl>
         <table className="mt-4 w-full text-sm">
-          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className={cn('font-medium', narrow && 'hidden')}>Rate</th><th className={cn('font-medium', narrow && 'hidden')}>Tax</th><th className="text-right font-medium">Price</th></tr></thead>
+          <thead><tr className="text-xs uppercase text-slate-400"><th className="text-left font-medium">Name</th><th className="font-medium">Qty</th><th className="font-medium" hidden={narrow}>Rate</th><th className="font-medium" hidden={narrow}>Tax</th><th className="text-right font-medium">Price</th></tr></thead>
           <tbody>
             {groupedLines.map((group) => (
               <Fragment key={group.group ?? group.lines[0]?.id}>
@@ -127,8 +127,8 @@ export function InvoiceCredit({
                   <tr key={line.id} className="border-t border-slate-100">
                     <td className="py-2">{line.name}</td>
                     <td className="text-center">{line.qty}</td>
-                    <td className={cn('text-center', narrow && 'hidden')}>{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
-                    <td className={cn('text-center', narrow && 'hidden')}>{Math.round((line.tax || 0) * 100)}%</td>
+                    <td className="text-center" hidden={narrow}>{Number.isFinite(line.rate) ? money(line.rate, currency) : '—'}</td>
+                    <td className="text-center" hidden={narrow}>{Math.round((line.tax || 0) * 100)}%</td>
                     <td className="text-right">{money(lineNet(line), currency)}</td>
                   </tr>
                 ))}
@@ -162,7 +162,7 @@ export function InvoiceCredit({
                   {picked[line.id] ? <span aria-hidden data-check={reduced ? 'still' : 'draw'} className={cn(!reduced && 'check-pop')}>✓</span> : null}
                   {line.name}
                 </label>
-                <span className={cn('text-slate-500', narrow && 'hidden')}>{money(max, currency)}</span>
+                <span className="text-slate-500" hidden={narrow}>{money(max, currency)}</span>
                 <label className="ml-auto flex items-center gap-1">
                   Amount
                   <input
@@ -204,6 +204,6 @@ export function InvoiceCredit({
         </> : null}
       </Card>
       </div>
-    </div>
+    </section>
   );
 }

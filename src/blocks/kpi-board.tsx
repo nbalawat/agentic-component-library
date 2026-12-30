@@ -193,7 +193,7 @@ export function KpiBoard({
           }}
         />
       </div>
-      <div className={cn('grid gap-3', statsCols)}>
+      <div data-stats={statsCols} className={cn('grid gap-3', statsCols)}>
         {(board?.stats ?? []).slice(0, 3).map((stat, statIndex) => (
           <div key={stat.id} className={cn(!reduced && 'card-rise')} style={!reduced ? { animationDelay: `${statIndex * 70}ms` } : undefined} data-rise={reduced ? 'settled' : 'in'}>
           <StatCard

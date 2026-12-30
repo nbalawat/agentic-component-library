@@ -37,7 +37,7 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
   const currentEnd = Math.min(toBound, Math.max(from + step * 2, innerEnd));
   const nowMin = toMinutes(now);
   const span = Math.max(1, toBound - fromBound);
-  const who = agent && typeof agent === 'object' ? String((agent as { name?: string }).name ?? '') : '';
+  const who = typeof agent === 'string' ? agent : agent && typeof agent === 'object' ? String((agent as { name?: string }).name ?? '') : '';
   const reduced = usePrefersReducedMotion();
   const move = (nextStart: number, nextEnd: number) => {
     const snappedStart = Math.round(nextStart / step) * step;

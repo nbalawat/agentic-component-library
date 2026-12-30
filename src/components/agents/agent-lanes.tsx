@@ -119,7 +119,7 @@ export function AgentLanes({
                       <div role="dialog" aria-label={task.ask || 'Approval'} className="mt-1 rounded-md border bg-white p-2 text-xs dark:border-slate-600 dark:bg-slate-800">
                         <p>{task.ask}</p>
                         <div className="mt-1 flex gap-1">
-                          <Button size="sm" autoFocus onClick={() => { onApprove?.(task); setOpenId(null); buttons.current[task.id]?.focus(); }}>Approve</Button>
+                          <Button size="sm" onClick={() => { onApprove?.(task); setOpenId(null); buttons.current[task.id]?.focus(); }}>Approve</Button>
                           <Button size="sm" variant="secondary" onClick={() => { onReject?.(task); setOpenId(null); buttons.current[task.id]?.focus(); }}>Reject</Button>
                         </div>
                       </div>

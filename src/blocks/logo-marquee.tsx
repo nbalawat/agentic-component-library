@@ -102,14 +102,18 @@ function MarqueeRow({
 
   return (
     <div
-      className="overflow-hidden"
+      className="touch-pan-y overflow-hidden"
+      data-row="true"
+      data-speed={speed}
+      data-direction={reverse ? 'right' : 'left'}
+      data-gap={gap}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
       }}
       onPointerDown={(event) => {
         drag.current = { x: event.clientX, start: offset.current };
-        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
         target.current = 0;
       }}
       onPointerMove={(event) => {
@@ -165,6 +169,10 @@ export function LogoMarquee({
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
       data-paused={paused ? 'true' : 'false'}
+      data-direction={direction}
+      data-speed={speed}
+      data-gap={fittedGap}
+      data-rows={rows}
       className={cn('relative space-y-4 overflow-hidden py-4 dark:text-slate-100', className)}
       style={{ maskImage: 'linear-gradient(to right, transparent, black 8%, black 92%, transparent)' }}
       onMouseEnter={() => pauseStrip(true)}

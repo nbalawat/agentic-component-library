@@ -109,7 +109,9 @@ function WallColumn({
 
   return (
     <div
-      className="relative h-[var(--ui-twc-height,420px)] overflow-hidden"
+      data-paused={paused ? 'true' : 'false'}
+      data-speed={speed}
+      className="relative h-[var(--ui-twc-height,420px)] touch-pan-y overflow-hidden"
       style={{ maskImage: 'linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)' }}
       onMouseEnter={() => {
         if (pauseOnHover) setStop(true);
@@ -117,7 +119,7 @@ function WallColumn({
       onMouseLeave={() => setStop(false)}
       onPointerDown={(event) => {
         drag.current = { y: event.clientY, start: offset.current };
-        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
         target.current = 0;
         hold.current = window.setTimeout(() => setStop(true), 280);
       }}
@@ -170,6 +172,7 @@ export function TestimonialWall({ items, columns = 3, speed = 28, pauseOnHover =
       ref={ref}
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
+      data-columns={count}
       className={cn('grid gap-3 dark:text-slate-100', count === 1 ? 'grid-cols-1' : count === 2 ? 'grid-cols-2' : 'grid-cols-3', className)}
     >
       {cols.map((col, index) =>

@@ -6,6 +6,7 @@ import { setReducedMotion } from './block-fixtures';
 import { renderSubject } from './criterion-subjects';
 import { assertKeyboardOutcome } from './keyboard-outcomes';
 import { assertPropOutcome } from './prop-outcomes';
+import { assertBlockRow } from './strict-block-rows';
 
 const PURPOSE: Record<string, RegExp> = {
   'Agent Gallery': /Agents at work|Support|Research/,
@@ -259,6 +260,7 @@ function assertNamedAccess(subject: string, criterion: string, container: HTMLEl
 }
 
 export async function assertCriterion(subject: string, criterion: string) {
+  if (await assertBlockRow(subject, criterion)) return;
   if (criterion.includes('jest-axe')) {
     await assertAxe(subject);
     return;

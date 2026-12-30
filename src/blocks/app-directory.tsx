@@ -32,7 +32,7 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
   const [connectedOnly, setConnectedOnly] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const reduced = usePrefersReducedMotion();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
   const wide = width >= 820;
   const columns = width >= 820 ? 3 : width >= 560 ? 2 : 1;
@@ -66,7 +66,7 @@ export function AppDirectory({ apps, categories, title = 'Integrations', subtitl
   }), [apps, query, category, connectedOnly]);
 
   return (
-    <Card ref={root} className={cn('@container p-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100', className)}>
+    <Card as="section" aria-label={title} ref={root} data-columns={columns} className={cn('@container p-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100', className)}>
       <h2 className="text-lg font-semibold">{title}</h2>
       {subtitle ? <p className="text-sm text-slate-500 dark:text-slate-300">{subtitle}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">

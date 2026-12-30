@@ -50,8 +50,8 @@ export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now
               <p className="text-lg font-medium">{opened.title ?? opened.name}</p>
               <p className="mt-1 text-sm text-slate-500">{opened.status}{opened.phases?.length ? ` · ${opened.phases.map((phase) => phase.label).filter(Boolean).join(', ')}` : ''}</p>
               <form className="mt-4 space-y-3 rounded-lg bg-white p-3 shadow-sm" onSubmit={(event) => event.preventDefault()}>
-                <label className="block text-sm">Company name<input aria-label="Company name" placeholder="Northwind Labs" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="Northwind Labs" /></label>
-                <label className="block text-sm">Vendor contact<input aria-label="Vendor contact" placeholder="name@company.example" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="mara@northwind.example" /></label>
+                <label className="block text-sm">Company name<input aria-label="Company name" placeholder="Northwind Labs" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="Northwind Labs" tabIndex={agent.control === 'you' ? 0 : -1} readOnly={agent.control !== 'you'} /></label>
+                <label className="block text-sm">Vendor contact<input aria-label="Vendor contact" placeholder="name@company.example" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="mara@northwind.example" tabIndex={agent.control === 'you' ? 0 : -1} readOnly={agent.control !== 'you'} /></label>
               </form>
             </div>
           ) : agent.children}

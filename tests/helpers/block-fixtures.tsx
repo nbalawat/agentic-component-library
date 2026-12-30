@@ -111,6 +111,133 @@ function TaskBoardHarness() {
   );
 }
 
+function AgentOpsHarness() {
+  const [current, setCurrent] = useState('agents');
+  const [on, setOn] = useState(true);
+  return (
+    <AgentOpsSidebar
+      workspace={{ name: 'Northwind Ops' }}
+      search={{ label: 'Find an agent', shortcut: '/', onOpen: () => undefined }}
+      nav={[{ id: 'agents', label: 'Agents', agent: true, meta: '2' }]}
+      agents={[{ id: 'qualifier', name: 'Lead qualifier', on, busy: true, runs: 12, tools: [{ id: 'slack', name: 'Slack' }] }, { id: 'logger', name: 'Invoice logger', on: false, runs: 4, tools: [{ id: 'sheets', name: 'Sheets' }] }]}
+      onToggleAgent={(_id, next) => setOn(next)}
+      onSelectAgent={setCurrent}
+      onSelect={setCurrent}
+      activity={{ hours: [1, 2, 3, 4, 5, 6], retries: [2], status: { label: 'Healthy' } }}
+      user={{ name: 'Priya Shah', detail: 'Ops lead' }}
+      current={current}
+    />
+  );
+}
+
+function AutomationHarness() {
+  const [current, setCurrent] = useState('home');
+  const [created, setCreated] = useState(false);
+  return (
+    <div>
+      <AutomationSidebar
+        workspace={{ name: 'Northwind Automations', plan: 'Pro' }}
+        create={{ label: 'New workflow', onClick: () => setCreated(true) }}
+        onSearch={() => undefined}
+        nav={[{ id: 'home', label: 'Home' }, { id: 'runs', label: 'Runs', live: true, badge: '1' }]}
+        flows={{ label: 'Pinned', items: [{ id: 'invoice-sync', label: 'Invoice sync', apps: [{ id: 'stripe', name: 'Stripe' }], runs: ['ok', 'failed', 'running'] }] }}
+        usage={{ label: 'Task runs', used: 8200, limit: 10000, detail: 'Resets Jan 1' }}
+        user={{ name: 'Priya Shah' }}
+        current={current}
+        onSelect={setCurrent}
+      />
+      {created ? <p role="status">New workflow started</p> : null}
+    </div>
+  );
+}
+
+function PlatformHarness() {
+  const [current, setCurrent] = useState('production');
+  const [mode, setMode] = useState('home');
+  return (
+    <PlatformSidebar
+      workspace={{ name: 'Northwind AI' }}
+      modes={[{ id: 'home', label: 'Home' }, { id: 'ask', label: 'Ask', agent: true }]}
+      mode={mode}
+      onModeChange={setMode}
+      onSearch={() => undefined}
+      notifications={{ unread: 3, onOpen: () => undefined }}
+      nav={[{ id: 'models', label: 'Models', meta: '12' }]}
+      spaces={{ label: 'Environments', items: [{ id: 'production', label: 'Production', status: 'live', meta: 'v1.18' }] }}
+      usage={{ label: 'GPU hours', detail: 'Dec', value: 0.62 }}
+      user={{ name: 'Priya Shah' }}
+      current={current}
+      onSelect={setCurrent}
+    />
+  );
+}
+
+function ResearchHarness() {
+  const [current, setCurrent] = useState('notes');
+  const [deep, setDeep] = useState(true);
+  return (
+    <ResearchSidebar
+      brand={{ name: 'Fieldnote' }}
+      primary={{ label: 'Start a brief', shortcut: '⌘N', busy: true }}
+      onSearch={() => undefined}
+      nav={[{ id: 'sources', label: 'Sources', meta: '126' }]}
+      notebook={{ title: 'Checkout interviews', items: [{ id: 'notes', label: 'Interview notes' }] }}
+      history={{ label: 'Recent', items: [{ id: 'r1', label: 'Pricing teardown', meta: '2h' }] }}
+      model={{ name: 'Scout 2' }}
+      deepResearch={deep}
+      onDeepResearchChange={setDeep}
+      sources={{ count: 126, apps: [{ id: 'drive', name: 'Drive' }] }}
+      user={{ name: 'Maya Chen' }}
+      current={current}
+      onSelect={setCurrent}
+    />
+  );
+}
+
+function SupportHarness() {
+  const [current, setCurrent] = useState('inbox');
+  return (
+    <SupportSidebar
+      workspace={{ name: 'Northwind Support' }}
+      onSearch={() => undefined}
+      nav={[{ id: 'inbox', label: 'Inbox', badge: 18 }, { id: 'mentions', label: 'Mentions', dot: true }]}
+      groups={[{ id: 'views', label: 'Views', items: [{ id: 'all', label: 'All conversations', agent: { id: 'drafter', busy: true }, children: [{ id: 'open', label: 'Open', meta: 12 }] }] }]}
+      sla={{ label: 'First reply', value: '12m', onTime: 42, atRisk: 5, breached: 2 }}
+      user={{ name: 'Lee Park' }}
+      current={current}
+      onSelect={setCurrent}
+    />
+  );
+}
+
+function LiveSessionHarness() {
+  const [messages, setMessages] = useState([
+    { id: 'm1', from: 'research', to: 'writer', text: 'Competitor Team plan is $24 per seat.', details: 'Linear, Notion, and Figma pricing pages' },
+    { id: 'm2', from: 'writer', to: 'research', text: 'Draft the copy for Free, Pro, and Team.', details: 'Copy is ready in Notion' },
+  ]);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [paused, setPaused] = useState(false);
+  return (
+    <div>
+      <LiveSession
+        task="Compare per-seat prices"
+        agents={[{ id: 'research', name: 'Researcher' }, { id: 'writer', name: 'Writer' }]}
+        messages={messages}
+        steps={[{ id: 'prices', title: 'Compare per-seat prices', agent: 'research', status: 'done' }, { id: 'copy', title: 'Draft copy', agent: 'writer', status: 'active' }]}
+        context={{ parts: [{ name: 'Notes', tokens: 1200 }], limit: 128000, model: 'Sonnet' }}
+        live
+        focusAgent={focus}
+        onFocusAgentChange={setFocus}
+        status={paused ? 'paused' : 'running'}
+        onSend={(message) => setMessages((current) => [...current, { id: `m${current.length + 1}`, from: 'you', text: message.text, details: 'Sent from the composer' }])}
+        onPause={() => setPaused(true)}
+        onResume={() => setPaused(false)}
+      />
+      {focus ? <p role="status">Focused {focus}</p> : null}
+    </div>
+  );
+}
+
 function AppDirectoryHarness() {
   const [apps, setApps] = useState<DirectoryApp[]>([
     { id: 'stripe', name: 'Stripe', vendor: 'Stripe', description: 'Payments', categories: ['billing'], essential: true, connected: true },
@@ -130,6 +257,7 @@ function RevenueChatHarness() {
   const [turns, setTurns] = useState<ChatTurn[]>([
     { role: 'user', text: 'How did revenue do last month?' },
     { role: 'assistant', text: 'Revenue finished at $128k.', kpis: [{ label: 'Revenue', value: '$128k' }], chart: { kind: 'trend', labels: ['W1', 'W2'], current: [28, 31], previous: [24, 26] }, caption: 'Weekly revenue' },
+    { role: 'assistant', text: 'Team grew fastest.', chart: { kind: 'split', groups: [{ name: 'Plans', parts: [{ name: 'Team', value: 62 }, { name: 'Starter', value: 38 }] }] }, caption: 'Plan mix' },
   ]);
   return (
     <RevenueChat
@@ -144,116 +272,27 @@ export const BLOCK_CASES: { name: string; render: () => ReactElement }[] = [
   { name: 'Run Inspector', render: () => <RunInspector run={RUN} now={12_000} startedAt={0} /> },
   { name: 'Mission Control', render: () => <MissionControl agents={AGENTS} events={[{ id: 'e1', agent: 'billing', at: NOW - 3_000, kind: 'failed', title: 'Refund to Acme Corp' }]} since={NOW - 45_000} now={NOW} /> },
   { name: 'Mission Timeline', render: () => <MissionTimeline agents={AGENTS} events={[{ id: 'e1', agent: 'billing', at: NOW - 3_000, kind: 'failed', title: 'Refund to Acme Corp' }]} since={NOW - 45_000} now={NOW} /> },
-  {
-    name: 'Agent Ops Sidebar',
-    render: () => (
-      <AgentOpsSidebar
-        workspace={{ name: 'Northwind Ops' }}
-        search={{ label: 'Find an agent', shortcut: '/', onOpen: () => undefined }}
-        nav={[{ id: 'agents', label: 'Agents', agent: true, meta: '2' }]}
-        agents={[{ id: 'qualifier', name: 'Lead qualifier', on: true, runs: 12, tools: [{ id: 'slack', name: 'Slack' }] }]}
-        onToggleAgent={() => undefined}
-        activity={{ hours: [1, 2, 3, 4, 5, 6], retries: [2], status: { label: 'Healthy' } }}
-        user={{ name: 'Priya Shah', detail: 'Ops lead' }}
-        current="agents"
-      />
-    ),
-  },
-  {
-    name: 'Automation Sidebar',
-    render: () => (
-      <AutomationSidebar
-        workspace={{ name: 'Northwind Automations', plan: 'Pro' }}
-        create={{ label: 'New workflow', onClick: () => undefined }}
-        onSearch={() => undefined}
-        nav={[{ id: 'home', label: 'Home' }, { id: 'runs', label: 'Runs', live: true, badge: '1' }]}
-        flows={{ label: 'Pinned', items: [{ id: 'invoice-sync', label: 'Invoice sync', apps: [{ id: 'stripe', name: 'Stripe' }], runs: ['ok', 'failed', 'running'] }] }}
-        usage={{ label: 'Task runs', used: 8200, limit: 10000, detail: 'Resets Jan 1' }}
-        user={{ name: 'Priya Shah' }}
-        current="home"
-      />
-    ),
-  },
-  {
-    name: 'Platform Sidebar',
-    render: () => (
-      <PlatformSidebar
-        workspace={{ name: 'Northwind AI' }}
-        modes={[{ id: 'home', label: 'Home' }, { id: 'ask', label: 'Ask', agent: true }]}
-        mode="home"
-        onModeChange={() => undefined}
-        onSearch={() => undefined}
-        notifications={{ unread: 3, onOpen: () => undefined }}
-        nav={[{ id: 'models', label: 'Models', meta: '12' }]}
-        spaces={{ label: 'Environments', items: [{ id: 'production', label: 'Production', status: 'live', meta: 'v1.18' }] }}
-        usage={{ label: 'GPU hours', detail: 'Dec', value: 0.62 }}
-        user={{ name: 'Priya Shah' }}
-        current="production"
-      />
-    ),
-  },
-  {
-    name: 'Research Sidebar',
-    render: () => (
-      <ResearchSidebar
-        brand={{ name: 'Fieldnote' }}
-        primary={{ label: 'Start a brief', shortcut: '⌘N' }}
-        onSearch={() => undefined}
-        nav={[{ id: 'sources', label: 'Sources', meta: '126' }]}
-        notebook={{ title: 'Checkout interviews', items: [{ id: 'notes', label: 'Interview notes' }] }}
-        history={{ label: 'Recent', items: [{ id: 'r1', label: 'Pricing teardown', meta: '2h' }] }}
-        model={{ name: 'Scout 2' }}
-        deepResearch
-        onDeepResearchChange={() => undefined}
-        sources={{ count: 126, apps: [{ id: 'drive', name: 'Drive' }] }}
-        user={{ name: 'Maya Chen' }}
-        current="notes"
-      />
-    ),
-  },
-  {
-    name: 'Support Sidebar',
-    render: () => (
-      <SupportSidebar
-        workspace={{ name: 'Northwind Support' }}
-        onSearch={() => undefined}
-        nav={[{ id: 'inbox', label: 'Inbox', badge: 18 }, { id: 'mentions', label: 'Mentions', dot: true }]}
-        groups={[{ id: 'views', label: 'Views', items: [{ id: 'all', label: 'All conversations', children: [{ id: 'open', label: 'Open', meta: 12 }] }] }]}
-        sla={{ label: 'First reply', value: '12m', onTime: 42, atRisk: 5, breached: 2 }}
-        user={{ name: 'Lee Park' }}
-        current="inbox"
-      />
-    ),
-  },
+  { name: 'Agent Ops Sidebar', render: () => <AgentOpsHarness /> },
+  { name: 'Automation Sidebar', render: () => <AutomationHarness /> },
+  { name: 'Platform Sidebar', render: () => <PlatformHarness /> },
+  { name: 'Research Sidebar', render: () => <ResearchHarness /> },
+  { name: 'Support Sidebar', render: () => <SupportHarness /> },
   {
     name: 'Agent Overview',
     render: () => (
       <AgentOverview
         title="Lead qualifier"
         subtitle="This week"
-        activity={{ title: 'Tool Activity', tools: [{ name: 'HubSpot' }] }}
-        timeSplit={{ title: 'Agent Time Split', slices: [{ name: 'Research', value: 40 }] }}
-        budget={{ title: 'Token Budget', limit: 200000, runs: [{ name: 'Mon', value: 12000 }] }}
-        latency={{ title: 'Latency Range', points: [{ name: '09:00', value: 820 }] }}
-        transit={{ title: 'Run Transit', status: 'running', progress: 0.4 }}
-        window={{ title: 'Run Window', start: 9, now: 14 }}
+        activity={{ title: 'Tool Activity', tools: [{ name: 'HubSpot' }], onAction: () => undefined }}
+        timeSplit={{ title: 'Agent Time Split', slices: [{ name: 'Research', value: 40 }], onAction: () => undefined }}
+        budget={{ title: 'Token Budget', limit: 200000, runs: [{ name: 'Mon', value: 12000 }], onAction: () => undefined }}
+        latency={{ title: 'Latency Range', points: [{ name: '09:00', value: 820 }, { name: '10:00', value: 640 }], onAction: () => undefined }}
+        transit={{ title: 'Run Transit', status: 'running', progress: 0.4, onAction: () => undefined }}
+        window={{ title: 'Run Window', start: 9, now: 14, onAction: () => undefined }}
       />
     ),
   },
-  {
-    name: 'Live Session',
-    render: () => (
-      <LiveSession
-        task="Compare per-seat prices"
-        agents={[{ id: 'research', name: 'Researcher' }, { id: 'writer', name: 'Writer' }]}
-        messages={[{ id: 'm1', from: 'research', to: 'writer', text: 'Competitor Team plan is $24 per seat.' }]}
-        steps={[{ id: 'prices', title: 'Compare per-seat prices', agent: 'research', status: 'done' }, { id: 'copy', title: 'Draft copy', agent: 'writer', status: 'active' }]}
-        context={{ parts: [{ name: 'Notes', tokens: 1200 }], limit: 128000, model: 'Sonnet' }}
-        live
-        onPause={() => undefined}
-      />
-    ),
-  },
+  { name: 'Live Session', render: () => <LiveSessionHarness /> },
   {
     name: 'Workflow Monitor',
     render: () => (
@@ -273,8 +312,8 @@ export const BLOCK_CASES: { name: string; render: () => ReactElement }[] = [
       <AgentGallery
         title="Agents at work"
         items={[
-          { id: 'support', name: 'Support', description: 'Answers tickets', colors: ['#1d4ed8', '#93c5fd'], trigger: 'New ticket', steps: ['Read', 'Draft'] },
-          { id: 'research', name: 'Research', description: 'Collects sources', colors: ['#0f766e', '#99f6e4'] },
+          { id: 'support', name: 'Support', description: 'Answers tickets', colors: ['#1d4ed8', '#93c5fd'], trigger: 'New ticket', owner: 'Lena Hart', steps: ['Read', 'Draft'], skills: ['Slack'], guardrail: 'Ask before refunds', stats: { runs: 41, success: '97%', saved: '6.1h', escalated: 7 } },
+          { id: 'research', name: 'Research', description: 'Collects sources', colors: ['#0f766e', '#99f6e4'], trigger: 'New brief', owner: 'Jonas Weber', steps: ['Search', 'Cite'], skills: ['Drive'], guardrail: 'Cite every claim', stats: { runs: 18, success: '94%', saved: '3.2h', escalated: 2 } },
           { id: 'ops', name: 'Ops', description: 'Runs workflows', colors: ['#9a3412', '#fdba74'] },
         ]}
       />
@@ -286,8 +325,8 @@ export const BLOCK_CASES: { name: string; render: () => ReactElement }[] = [
     render: () => (
       <ClientContext
         clients={[
-          { id: 'acme', name: 'Acme Corp', kpis: [{ id: 'arr', label: 'ARR', value: '$240k' }], context: [{ id: 'n1', kind: 'note', text: 'Prefers annual billing.', author: 'Priya' }] },
-          { id: 'north', name: 'Northwind', kpis: [{ id: 'arr', label: 'ARR', value: '$88k' }], context: [{ id: 'n3', kind: 'note', text: 'Asked for a sandbox.', author: 'Lee' }] },
+          { id: 'acme', name: 'Acme Corp', kpis: [{ id: 'arr', label: 'ARR', value: '$240k' }, { id: 'seats', label: 'Seats', value: '48' }], reports: [{ id: 'q3', name: 'Q3 renewal', detail: 'Renewal packet for Acme.' }], context: [{ id: 'n1', kind: 'note', text: 'Prefers annual billing.', author: 'Priya' }] },
+          { id: 'north', name: 'Northwind', kpis: [{ id: 'arr', label: 'ARR', value: '$88k' }], reports: [{ id: 'sandbox', name: 'Sandbox request' }], context: [{ id: 'n3', kind: 'note', text: 'Asked for a sandbox.', author: 'Lee' }] },
         ]}
         me={{ name: 'Priya Shah' }}
         onAddContext={() => undefined}
@@ -314,8 +353,8 @@ export const BLOCK_CASES: { name: string; render: () => ReactElement }[] = [
         ranges={[{ id: '7d', label: 'Last 7 days' }, { id: '30d', label: 'Last 30 days' }]}
         defaultRange="30d"
         data={{
-          '7d': { stats: [{ id: 'rev', label: 'Revenue', value: '$28k', change: 0.08 }], overview: { labels: ['Mon'], current: [3], previous: [2] }, focus: { label: 'Team plan', value: '128 seats', series: [12] } },
-          '30d': { stats: [{ id: 'rev', label: 'Revenue', value: '$128k', change: 0.12 }], overview: { labels: ['W1'], current: [28], previous: [24] }, focus: { label: 'Team plan', value: '512 seats', series: [110] } },
+          '7d': { stats: [{ id: 'rev', label: 'Revenue', value: '$28k', change: 0.08 }], overview: { labels: ['Mon', 'Tue', 'Wed'], current: [3, 4, 5], previous: [2, 3, 3] }, focus: { label: 'Team plan', value: '128 seats', series: [12, 14, 16] } },
+          '30d': { stats: [{ id: 'rev', label: 'Revenue', value: '$128k', change: 0.12 }], overview: { labels: ['W1', 'W2', 'W3'], current: [28, 31, 30], previous: [24, 26, 25] }, focus: { label: 'Team plan', value: '512 seats', series: [110, 120, 128] } },
         }}
       />
     ),

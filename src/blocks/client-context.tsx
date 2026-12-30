@@ -115,6 +115,8 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
 
   return (
     <Card
+      as="section"
+      aria-label="Client context"
       ref={ref}
       className={cn('p-4 dark:text-slate-100', className)}
       onKeyDown={(event) => {
@@ -266,7 +268,7 @@ export function ClientContext({ clients, me, onAddContext, onCreateClient, class
           <div className="space-y-3">
             <label className="flex items-center justify-between gap-3 text-sm">
               Weekly digest
-              <button type="button" role="switch" aria-checked={digest} aria-label="Weekly digest" className={cn('h-6 w-10 rounded-full px-0.5', digest ? 'bg-slate-900' : 'bg-slate-300')} onClick={() => setDigest((value) => !value)}>
+              <button type="button" role="switch" aria-checked={digest} aria-label="Weekly digest" className={cn('h-6 w-10 rounded-full px-0.5 pointer-coarse:h-9 pointer-coarse:w-14', digest ? 'bg-slate-900' : 'bg-slate-300')} onClick={() => setDigest((value) => !value)}>
                 <span className={cn('block h-5 w-5 rounded-full bg-white', digest && 'translate-x-4')} />
               </button>
             </label>

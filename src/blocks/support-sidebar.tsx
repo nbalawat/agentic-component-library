@@ -112,7 +112,7 @@ export function SupportSidebar({
         {onSearch && !folded ? <Button variant="ghost" size="sm" aria-label="Search" onClick={onSearch}><SearchGlyph /></Button> : null}
         <FoldButton folded={folded} name={workspace.name} onToggle={() => setFolded(!folded)} />
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-2">
+      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
         <nav aria-label="Queues">
           {queues.map((item) => (
             <ItemButton key={item.id} item={item} current={current} folded={folded} onSelect={onSelect} />
@@ -128,6 +128,7 @@ export function SupportSidebar({
                 aria-expanded={open}
                 onClick={() => setOpenGroups((currentOpen) => ({ ...currentOpen, [group.id]: !open }))}
               >
+                <span aria-hidden className={cn('inline-block transition-transform', open && 'rotate-90')}>›</span>
                 {folded ? group.label.slice(0, 1) : group.label}
               </button>
               <div hidden={!open} {...inertProps(!open)} className={cn(!open && 'hidden')}>

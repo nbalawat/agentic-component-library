@@ -27,6 +27,14 @@ export type StatCardProps = {
   children?: React.ReactNode;
 };
 
+function shortNumber(value: number) {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (abs >= 1_000_000_000) return `${sign}$${(abs / 1_000_000_000).toFixed(2)}B`;
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(2)}M`;
+  return value.toLocaleString();
+}
+
 function RollingNumber({ value, format }: { value: number; format?: (...args: any[]) => void }) {
   const reduced = usePrefersReducedMotion();
   const [shown, setShown] = useState(reduced ? value : 0);
@@ -87,8 +95,8 @@ export function StatCard({
         {action}
       </div>
       <div className={cn(layout === 'inline' && 'flex items-end justify-between gap-3')}>
-        <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums" aria-hidden={loading || undefined}>
-          {loading ? '…' : React.isValidElement(value) ? value : numeric ? <RollingNumber value={value} format={format} /> : finalText}
+        <p className="mt-1 truncate text-2xl font-semibold tracking-tight tabular-nums" title={finalText ?? undefined} aria-hidden={loading || undefined}>
+          {loading ? '…' : React.isValidElement(value) ? value : numeric ? <RollingNumber value={value} format={format ?? shortNumber} /> : finalText}
         </p>
         {chart && !loading && !onClick ? <div className={cn(layout === 'inline' ? 'w-28' : 'mt-3')}>{chart}</div> : null}
       </div>

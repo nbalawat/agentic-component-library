@@ -91,10 +91,10 @@ export function ComputerUse({
               <p className={cn('truncate text-lg font-medium text-slate-900', status === 'running' && !yours && !reduced && 'shimmer-slide')}>{list[current]?.title ?? 'Waiting'}</p>
               {list[current]?.detail ? <p className="mt-1 truncate text-sm text-slate-500 max-[420px]:hidden">{list[current].detail}</p> : null}
               <form className="mt-4 space-y-3 rounded-lg bg-white p-3 shadow-sm" onSubmit={(event) => event.preventDefault()}>
-                <label className="block text-sm">Company name<input aria-label="Company name" placeholder="Northwind Labs" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="Northwind Labs" readOnly={!yours} /></label>
-                <label className="block text-sm">Vendor contact<input aria-label="Vendor contact" placeholder="name@company.example" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="mara@northwind.example" readOnly={!yours} /></label>
-                <label className="block text-sm">Notes<textarea aria-label="Notes" placeholder="What should the agent record?" className="mt-1 min-h-16 w-full rounded-md border p-2" defaultValue="Onboarding the billing contact for the vendor portal." readOnly={!yours} /></label>
-                <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white" disabled={!yours}>Submit vendor</button>
+                <label className="block text-sm">Company name<input aria-label="Company name" placeholder="Northwind Labs" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="Northwind Labs" readOnly={!yours} tabIndex={yours ? 0 : -1} /></label>
+                <label className="block text-sm">Vendor contact<input aria-label="Vendor contact" placeholder="name@company.example" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="mara@northwind.example" readOnly={!yours} tabIndex={yours ? 0 : -1} /></label>
+                <label className="block text-sm">Notes<textarea aria-label="Notes" placeholder="What should the agent record?" className="mt-1 min-h-16 w-full rounded-md border p-2" defaultValue="Onboarding the billing contact for the vendor portal." readOnly={!yours} tabIndex={yours ? 0 : -1} /></label>
+                <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-sm text-white" disabled={!yours} tabIndex={yours ? 0 : -1}>Submit vendor</button>
               </form>
             </>
           )}

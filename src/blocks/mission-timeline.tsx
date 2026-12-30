@@ -95,6 +95,7 @@ export function MissionTimeline({
     <section ref={ref} aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="text-sm text-slate-500">Last {Math.max(1, Math.round(span / 60000))}m</p>
         <FilterRadios value={current} counts={counts} onChange={setFilter} />
       </div>
       <AgentRecap

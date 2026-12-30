@@ -148,7 +148,13 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
                 </button>
                 {turn.kpis?.length ? (
                   <div className={cn('mt-2 grid gap-2 sm:grid-cols-3', !reduced && 'card-rise')} data-rise={reduced ? 'still' : 'in'}>
-                    {turn.kpis.map((kpi) => <StatCard key={kpi.label} label={kpi.label} value={kpi.value} footer={kpi.change} />)}
+                    {turn.kpis.map((kpi) => {
+                      const raw = Number(String(kpi.value).replace(/[$,]/g, ''));
+                      const shown = Number.isFinite(raw) && Math.abs(raw) >= 1_000_000
+                        ? `${raw < 0 ? '-' : ''}$${(Math.abs(raw) / (Math.abs(raw) >= 1_000_000_000 ? 1_000_000_000 : 1_000_000)).toFixed(2)}${Math.abs(raw) >= 1_000_000_000 ? 'B' : 'M'}`
+                        : kpi.value;
+                      return <StatCard key={kpi.label} label={kpi.label} value={shown} footer={kpi.change} />;
+                    })}
                   </div>
                 ) : null}
                 {turn.chart?.kind === 'split' ? (
@@ -214,6 +220,7 @@ export function RevenueChat({ turns, loading, empty, starters = [], onAsk, class
                         label={turn.caption ?? 'Trend'}
                         labels={turn.chart.labels}
                         series={[{ name: 'Current', values: turn.chart.current ?? [] }, { name: 'Previous', values: turn.chart.previous ?? [] }]}
+                        keyboard={false}
                       />
                     </div>
                     {drag || pick ? (

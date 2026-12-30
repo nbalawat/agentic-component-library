@@ -80,7 +80,7 @@ export function ModelUsage({ companies, metrics, title = 'Model usage', onPick, 
                   <span>{group.name}</span>
                   <span className="text-slate-500">{groupTotal.toLocaleString()}</span>
                 </button>
-                <div className="mt-1 flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${group.name} ${groupTotal}`}>
+                <div className="mt-1 flex h-3 overflow-hidden rounded-full bg-slate-100" role={onPick ? 'group' : 'img'} aria-label={`${group.name} ${groupTotal}`}>
                   {group.parts.map((part, index) => (
                     onPick ? (
                       <button

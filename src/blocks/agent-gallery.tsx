@@ -67,7 +67,8 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, index: inde
       aria-roledescription="carousel"
       aria-label={title ?? 'Agent gallery'}
       tabIndex={0}
-      className={cn('@container space-y-3', className)}
+      data-narrow={narrow ? 'true' : 'false'}
+      className={cn('@container space-y-3 outline-none focus-visible:ring-2 focus-visible:ring-accent', className)}
       onKeyDown={(event) => {
         if (event.key === 'ArrowRight') open(index + 1);
         if (event.key === 'ArrowLeft') open(index - 1);

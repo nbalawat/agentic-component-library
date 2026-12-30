@@ -105,6 +105,7 @@ export function ResearchSidebar({
               aria-label={notebook.title}
               onClick={() => setOpen((value) => !value)}
             >
+              <span aria-hidden className={cn('inline-block transition-transform', open && 'rotate-90')}>›</span>
               {folded ? notebook.title.slice(0, 1) : notebook.title}
             </button>
             <div id="research-notebook-pages" hidden={!open} className={cn(!open && 'hidden')}>

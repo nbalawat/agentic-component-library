@@ -198,6 +198,7 @@ export function FilterRadios({
           type="button"
           role="radio"
           aria-checked={value === option.id}
+          tabIndex={value === option.id ? 0 : -1}
           className={cn('rounded-full border px-3 py-1 text-sm', value === option.id ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'bg-white dark:bg-slate-900 dark:text-slate-100')}
           onClick={() => onChange(option.id)}
           onKeyDown={(event) => {

@@ -124,7 +124,7 @@ export function PlatformSidebar({
           ))}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-2">
+      <div className="min-h-0 flex-1 space-y-3 overflow-auto p-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
         {mode === 'ask' && !folded ? <p className="px-2 text-xs text-slate-500">Assistant view</p> : null}
         <nav aria-label="Places">
           {places.map((item) => (

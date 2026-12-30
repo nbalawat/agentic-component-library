@@ -21,6 +21,7 @@ export type TrendChartProps = {
   emptyText?: string;
   fill?: unknown;
   className?: string;
+  keyboard?: boolean;
   children?: React.ReactNode;
 };
 
@@ -52,6 +53,7 @@ export function TrendChart({
   children,
   onIndexChange,
   tooltip = true,
+  keyboard = true,
 }: TrendChartProps) {
   const parsed = useMemo(() => {
     const base = seriesFrom(series);
@@ -98,9 +100,9 @@ export function TrendChart({
     <figure data-motion={reduced ? 'still' : 'draw'} className={cn('space-y-2', className)}>
       <figcaption className={cn('text-sm font-medium', spark && 'sr-only')}>{label}</figcaption>
       <div
-        role="group"
-        tabIndex={0}
-        aria-label={`${label}. ${pointText}`}
+        role={keyboard ? 'group' : undefined}
+        tabIndex={keyboard ? 0 : undefined}
+        aria-label={keyboard ? `${label}. ${pointText}` : undefined}
         className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
         onKeyDown={(event) => {
           if (event.key === 'ArrowRight' || event.key === 'ArrowLeft' || event.key === 'Home' || event.key === 'End') {

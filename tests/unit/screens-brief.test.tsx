@@ -34,7 +34,7 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'agent-orchestration': ['Market research', 'Orchestrator', 'Q4 market report', 'Fact-checker', 'Claim check'],
   'agent-permissions': ['without asking', 'Gmail', 'Stripe', 'Does 14 things on its own', 'Issue refunds'],
   'agent-releases': ['v15 is rolling out', 'Promote to 25', 'Maya Chen', 'orders.lookup'],
-  'agents-roadmap': ['Migrate 1,284 repos to Node 22', 'Translate the docs into 6 languages'],
+  'agents-roadmap': ['Migrate 1,284 repos to Node 22', 'Translate the docs into 6 languages', 'Clean up 38 sales sheets', 'Jun'],
   'agent-run-detail': ['Migrate users table', 'Stop'],
   'agent-schedules': ['Competitor scan', 'Inbox triage'],
   'agent-skills': ['Brand voice', 'Cite sources'],
@@ -592,6 +592,34 @@ describe('Agent / Releases brief', () => {
     expect(screen.getByRole('progressbar', { name: '25 % of runs on the new version' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /v14, Clearer refund wording/ }));
     expect(screen.getByRole('heading', { name: 'Release v14' })).toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Roadmap brief', () => {
+  it('shows the six-week lanes, filters them, and opens a lane that needs you', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    const onAction = vi.fn();
+    const { container } = render(<AgentRoadmapScreen onOpen={onOpen} onAction={onAction} />);
+    expect(screen.getByRole('button', { name: 'Roadmap' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Migrate 1,284 repos to Node 22, On track, 62%, Build/ })).toBeInTheDocument();
+    expect(screen.getByText(/Today 2026-06-09/)).toBeInTheDocument();
+    expect(screen.getByText('Clean up 38 sales sheets')).toBeInTheDocument();
+    expect(screen.getByText('Translate the docs into 6 languages')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Needs you' }));
+    expect(screen.getByRole('button', { name: 'Filter · Needs you' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Translate the docs into 6 languages, Needs you/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Migrate 1,284 repos to Node 22/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Translate the docs into 6 languages, Needs you/ }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'docs' }));
+    expect(screen.getByRole('heading', { name: 'Translate the docs into 6 languages' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pick the glossary' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'docs' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('heading', { name: 'Translate the docs into 6 languages' })).not.toBeInTheDocument();
     expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });

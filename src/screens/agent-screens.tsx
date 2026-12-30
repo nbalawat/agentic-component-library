@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentLanes } from '../components/agents/agent-lanes';
 import { AgentOrgChart } from '../components/library/agent-org-chart';
-import { AgentRoadmap } from '../components/library/agent-roadmap';
 import { ScheduledRuns } from '../components/library/scheduled-runs';
 import { StatCard } from '../components/library/stat-card';
 import { ToolCallCard } from '../components/library/tool-call-card';
@@ -3053,24 +3052,230 @@ export function AgentReleasesScreen({
   );
 }
 
-export function AgentRoadmapScreen(base: ScreenBaseProps) {
+const ROAD_NAV = ['Overview', 'Agents', 'Roadmap', 'Executions', 'Workflows'];
+type RoadLane = { id: string; name: string; agent: string; start: number; target: number; progress: number; health: 'on-track' | 'at-risk' | 'off-track' | 'needs-you' | 'done'; needs?: string; waits?: string };
+const ROAD_FROM = 25;
+const ROAD_TO = 66;
+const ROAD_TODAY = 40;
+const ROAD_LANES: RoadLane[] = [
+  { id: 'sheets', name: 'Clean up 38 sales sheets', agent: 'Ops', start: 25, target: 29, progress: 1, health: 'done' },
+  { id: 'tickets', name: 'Tag 18,000 support tickets', agent: 'Support', start: 26, target: 31, progress: 1, health: 'done' },
+  { id: 'invoices', name: 'Import 6,840 invoices into Stripe', agent: 'Ops', start: 27, target: 33, progress: 1, health: 'done' },
+  { id: 'slack', name: 'Sync 2,310 Slack threads into the wiki', agent: 'Writer', start: 28, target: 34, progress: 1, health: 'done' },
+  { id: 'churn-may', name: 'Churn analysis for May', agent: 'Analyst', start: 29, target: 35, progress: 1, health: 'done' },
+  { id: 'node', name: 'Migrate 1,284 repos to Node 22', agent: 'Build', start: 32, target: 48, progress: 0.62, health: 'on-track' },
+  { id: 'embed', name: 'Backfill 11.8M product embeddings', agent: 'Build', start: 34, target: 50, progress: 0.41, health: 'at-risk', waits: 'Migrate 1,284 repos to Node 22' },
+  { id: 'docs', name: 'Translate the docs into 6 languages', agent: 'Writer', start: 36, target: 54, progress: 0.28, health: 'needs-you', needs: 'Pick the glossary' },
+  { id: 'security', name: 'Security review of 340 pull requests', agent: 'Reviewer', start: 37, target: 52, progress: 0.22, health: 'on-track' },
+  { id: 'hubspot', name: 'Clean up 4,200 HubSpot contacts', agent: 'Ops', start: 38, target: 49, progress: 0.35, health: 'on-track' },
+  { id: 'help', name: 'Answer questions in #help', agent: 'Support', start: 39, target: 66, progress: 0.18, health: 'on-track' },
+  { id: 'kpi', name: 'Daily KPI report for the leadership team', agent: 'Analyst', start: 40, target: 66, progress: 0.12, health: 'on-track' },
+  { id: 'keys', name: 'Rotate API keys for 48 services', agent: 'Ops', start: 41, target: 47, progress: 0.08, health: 'at-risk' },
+  { id: 'notes', name: 'Write the v4 release notes', agent: 'Writer', start: 42, target: 55, progress: 0.18, health: 'off-track' },
+  { id: 'branches', name: 'Archive 2,600 stale GitHub branches', agent: 'Build', start: 44, target: 51, progress: 0, health: 'on-track', waits: 'Migrate 1,284 repos to Node 22' },
+  { id: 'figma', name: 'Rename 860 Figma components', agent: 'Writer', start: 46, target: 58, progress: 0, health: 'on-track' },
+  { id: 'site', name: 'Move the docs to the new site', agent: 'Build', start: 48, target: 62, progress: 0, health: 'on-track', waits: 'Translate the docs into 6 languages' },
+  { id: 'soc2', name: 'Collect SOC 2 evidence', agent: 'Reviewer', start: 50, target: 64, progress: 0, health: 'on-track' },
+  { id: 'churn-q2', name: 'Churn analysis for Q2', agent: 'Analyst', start: 52, target: 60, progress: 0, health: 'on-track' },
+  { id: 'summer', name: 'Summer emails to 48,000 contacts', agent: 'Writer', start: 54, target: 63, progress: 0, health: 'needs-you', needs: 'Approve the send list' },
+  { id: 'q3', name: 'Draft the Q3 roadmap', agent: 'Analyst', start: 58, target: 66, progress: 0, health: 'on-track' },
+];
+const HEALTH_WORD: Record<RoadLane['health'], string> = { 'on-track': 'On track', 'at-risk': 'At risk', 'off-track': 'Off track', 'needs-you': 'Needs you', done: 'Done' };
+const HEALTH_DOT: Record<RoadLane['health'], string> = { 'on-track': 'bg-blue-500', 'at-risk': 'bg-orange-400', 'off-track': 'bg-red-400', 'needs-you': 'bg-amber-400', done: 'bg-slate-400' };
+
+function roadDay(day: number) {
+  if (day <= 31) return { month: 'May', date: day };
+  if (day <= 61) return { month: 'Jun', date: day - 31 };
+  return { month: 'Jul', date: day - 61 };
+}
+
+export function AgentRoadmapScreen({
+  lanes = ROAD_LANES,
+  today = '2026-06-09',
+  onOpen,
+  onAction,
+  loading,
+  empty,
+  ...base
+}: ScreenBaseProps & {
+  lanes?: RoadLane[];
+  from?: string;
+  to?: string;
+  today?: string;
+  onOpen?: (lane: RoadLane) => void;
+  onAction?: (lane: RoadLane) => void;
+}) {
+  const reduced = usePrefersReducedMotion();
   const [filter, setFilter] = useState('all');
-  const [open, setOpen] = useState<string | null>(null);
-  const lanes = [
-    { id: 'r1', name: 'Migrate 1,284 repos to Node 22', status: 'running', agent: 'Build', progress: 0.62, target: 'Aug 14', health: 'on-track' },
-    { id: 'r2', name: 'Translate the docs into 6 languages', status: 'waiting', agent: 'Writer', progress: 0.28, target: 'Sep 2', health: 'waiting', needs: 'Pick the glossary' },
-    { id: 'r3', name: 'Write the v4 release notes', status: 'running', agent: 'Writer', progress: 0.18, target: 'Aug 1', health: 'off-track' },
-    { id: 'r4', name: 'Churn analysis for Q2', status: 'done', agent: 'Analyst', progress: 1, target: 'Jun 2', health: 'done' },
-  ].filter((lane) => filter === 'all' || lane.status === filter || lane.health === filter);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState(lanes[0]?.id ?? '');
+  const scroller = useRef<HTMLDivElement>(null);
+  const laneButtons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const agents = [...new Set(lanes.map((lane) => lane.agent))];
+  const states = [...new Set(lanes.map((lane) => lane.health))];
+  const visible = lanes.filter((lane) => filter === 'all' || lane.health === filter || lane.agent === filter);
+  const open = lanes.find((lane) => lane.id === openId) ?? null;
+  const days = Array.from({ length: ROAD_TO - ROAD_FROM + 1 }, (_, index) => ROAD_FROM + index);
+  const scrollToToday = () => {
+    const node = scroller.current;
+    if (!node) return;
+    if (node.scrollWidth <= node.clientWidth + 8) {
+      node.scrollLeft = 0;
+      return;
+    }
+    const todayIndex = ROAD_TODAY - ROAD_FROM;
+    const dayWidth = node.scrollWidth / Math.max(days.length, 1);
+    node.scrollLeft = Math.max(0, todayIndex * dayWidth - node.clientWidth * 0.45);
+  };
+  const openLane = (lane: RoadLane) => {
+    setOpenId(lane.id);
+    setFocusId(lane.id);
+    onOpen?.(lane);
+  };
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => scrollToToday());
+    return () => window.cancelAnimationFrame(frame);
+  }, [openId, visible.length]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && openId) {
+        const id = openId;
+        setOpenId(null);
+        window.setTimeout(() => laneButtons.current[id]?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openId]);
+  if (loading) {
+    return (
+      <ScreenFrame title="Roadmap" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={ROAD_NAV} active="Roadmap">
+        <div role="status" aria-busy="true" aria-label="Loading roadmap" className="space-y-2">{[0, 1, 2, 3].map((item) => <div key={item} className="h-8 rounded bg-slate-100" />)}</div>
+      </ScreenFrame>
+    );
+  }
+  if (empty) {
+    return (
+      <ScreenFrame title="Roadmap" workspace={base.workspace} user={base.user} onNavigate={base.onNavigate} className={base.className} nav={ROAD_NAV} active="Roadmap">
+        <ScreenEmpty title="Nothing planned yet" description="Agent work for the coming weeks will land on this roadmap." />
+      </ScreenFrame>
+    );
+  }
   return (
-    <Guard title="Roadmap" emptyTitle="Nothing scheduled" {...base} work={open ? <p className="text-sm">{open} · opens the lane card with progress and what it waits on.</p> : <p className="text-sm text-slate-500">Open a lane to see when it lands.</p>}>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {['all', 'running', 'waiting', 'done'].map((item) => (
-          <Button key={item} size="sm" variant={filter === item ? 'primary' : 'secondary'} onClick={() => setFilter(item)}>{item === 'all' ? 'All' : statusLabel(item)}</Button>
-        ))}
-      </div>
-      {lanes.length ? <AgentRoadmap title="Roadmap" lanes={lanes} onOpen={(lane) => setOpen(lane.name)} /> : <p className="text-sm">Nothing matches that filter. <button type="button" className="underline" onClick={() => setFilter('all')}>Clear</button></p>}
-    </Guard>
+    <ScreenFrame
+      title="Roadmap"
+      workspace={base.workspace}
+      user={base.user}
+      onNavigate={base.onNavigate}
+      className={base.className}
+      nav={ROAD_NAV}
+      active="Roadmap"
+      defaultWorkOpen={Boolean(open)}
+      workTitle={open ? 'Lane' : undefined}
+      panelWidth={{ min: 220, max: 320, default: 240 }}
+      sidebarWidth={{ min: 200, max: 280, default: 220 }}
+      work={
+        open ? (
+          <div className="space-y-2 text-sm">
+            <h2 className="font-semibold">{open.name}</h2>
+            <p>{HEALTH_WORD[open.health]} · {Math.round(open.progress * 100)}% · {open.agent}</p>
+            <p>Target {roadDay(open.target).month} {roadDay(open.target).date}</p>
+            {open.waits ? <p>Waits on {open.waits}</p> : null}
+            {open.needs ? <p>Needs you: {open.needs}</p> : null}
+            {open.needs ? <Button size="sm" onClick={() => onAction?.(open)}>{open.needs}</Button> : null}
+          </div>
+        ) : undefined
+      }
+      actions={
+        <div className="relative">
+          <Button size="sm" variant="secondary" aria-expanded={filterOpen} onClick={() => setFilterOpen((value) => !value)}>Filter{filter !== 'all' ? ` · ${HEALTH_WORD[filter as RoadLane['health']] ?? filter}` : ''}</Button>
+          {filter !== 'all' ? <button type="button" aria-label="Clear filter" className="ml-1 rounded border px-2 py-1 text-xs" onClick={() => setFilter('all')}>×</button> : null}
+          {filterOpen ? (
+            <div role="menu" className="absolute right-0 z-10 mt-1 w-44 rounded-md border bg-white p-1 shadow">
+              {states.map((state) => <button key={state} type="button" role="menuitem" className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm" onClick={() => { setFilter(state); setFilterOpen(false); }}><span className={cn('h-2 w-2 rounded-full', HEALTH_DOT[state])} aria-hidden="true" />{HEALTH_WORD[state]}</button>)}
+              {agents.map((agent) => <button key={agent} type="button" role="menuitem" className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm" onClick={() => { setFilter(agent); setFilterOpen(false); }}><span className="h-2 w-2 rounded-full bg-slate-500" aria-hidden="true" />{agent}</button>)}
+            </div>
+          ) : null}
+        </div>
+      }
+    >
+      <p className="sr-only">Today {today}</p>
+      {visible.length ? (
+        <div className="flex min-h-[28rem] overflow-y-auto">
+          <ol
+            className="w-56 shrink-0"
+            tabIndex={0}
+            aria-label="Roadmap lanes"
+            onKeyDown={(event) => {
+              const index = visible.findIndex((lane) => lane.id === focusId);
+              if (event.key === 'ArrowDown') { event.preventDefault(); const next = visible[Math.min(visible.length - 1, index + 1)]; if (next) { setFocusId(next.id); laneButtons.current[next.id]?.focus(); } }
+              if (event.key === 'ArrowUp') { event.preventDefault(); const next = visible[Math.max(0, index - 1)]; if (next) { setFocusId(next.id); laneButtons.current[next.id]?.focus(); } }
+              if (event.key === 'Enter') { event.preventDefault(); const lane = visible.find((item) => item.id === focusId); if (lane) openLane(lane); }
+            }}
+          >
+            <li className="sticky top-0 h-10 bg-slate-50" aria-hidden="true" />
+            {visible.map((lane) => (
+              <li key={lane.id} className="min-h-10">
+                <button
+                  ref={(node) => { laneButtons.current[lane.id] = node; }}
+                  type="button"
+                  aria-label={`${lane.name}, ${HEALTH_WORD[lane.health]}, ${Math.round(lane.progress * 100)}%, ${lane.agent}, target ${roadDay(lane.target).month} ${roadDay(lane.target).date}`}
+                  aria-current={focusId === lane.id ? 'true' : undefined}
+                  className={cn('flex min-h-10 w-full items-center rounded-md px-1 py-1 text-left text-sm leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent', focusId === lane.id && 'bg-blue-50', !reduced && 'transition-[opacity,transform]')}
+                  onClick={() => openLane(lane)}
+                >
+                  {lane.name}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto">
+            <div className="sticky top-0 z-10 w-full bg-slate-50 text-[9px] text-slate-500">
+              <div className="flex h-4">
+                {days.map((day) => {
+                  const stamp = roadDay(day);
+                  return <span key={`m-${day}`} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-left">{stamp.date === 1 || day === ROAD_FROM ? stamp.month : ''}</span>;
+                })}
+              </div>
+              <div className="flex h-6">
+                {days.map((day) => {
+                  const stamp = roadDay(day);
+                  return <span key={day} className={cn('min-w-0 flex-1 text-center tabular-nums', day === ROAD_TODAY && 'font-semibold text-blue-700')}>{stamp.date}</span>;
+                })}
+              </div>
+            </div>
+            <ol className="w-full">
+              {visible.map((lane) => {
+                const left = ((lane.start - ROAD_FROM) / days.length) * 100;
+                const width = Math.max(4, ((lane.target - lane.start + 1) / days.length) * 100);
+                const waited = lane.waits ? visible.find((item) => item.name === lane.waits) : undefined;
+                return (
+                  <li key={lane.id} className="min-h-10">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className={cn('flex min-h-10 w-full items-center rounded-md px-1 py-1', focusId === lane.id && 'bg-blue-50')}
+                      onClick={() => openLane(lane)}
+                    >
+                      <span className="relative h-6 w-full rounded bg-slate-100">
+                        <span className="absolute inset-y-0 w-px bg-blue-500" style={{ left: `${((ROAD_TODAY - ROAD_FROM) / days.length) * 100}%` }} />
+                        {waited ? <span className="absolute top-1/2 h-px bg-slate-400" style={{ left: `${((waited.target - ROAD_FROM) / days.length) * 100}%`, width: `${Math.max(1, ((lane.start - waited.target) / days.length) * 100)}%` }} /> : null}
+                        <span className="absolute top-1 h-4 rounded bg-slate-200" style={{ left: `${left}%`, width: `${width}%` }} />
+                        <span className={cn('absolute top-1 h-4 rounded', HEALTH_DOT[lane.health], !reduced && 'origin-left')} style={{ left: `${left}%`, width: `${width * Math.max(lane.progress, 0.12)}%` }} />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm">Nothing matches that filter. <button type="button" className="underline" onClick={() => setFilter('all')}>Clear</button></p>
+      )}
+    </ScreenFrame>
   );
 }
 

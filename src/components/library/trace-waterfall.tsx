@@ -102,8 +102,19 @@ export function TraceWaterfall({ root, now, startedAt = 0, title = 'Trace', mark
             setOpen(null);
             treeRef.current?.focus();
           }
-          if (event.key === 'ArrowRight' && current?.children?.length) setFolded((value) => value.filter((id) => id !== current.id));
-          if (event.key === 'ArrowLeft' && current?.children?.length) setFolded((value) => (value.includes(current.id) ? value : [...value, current.id]));
+          if (event.key === 'ArrowRight' && current?.children?.length) {
+            event.preventDefault();
+            if (folded.includes(current.id)) setFolded((value) => value.filter((id) => id !== current.id));
+            else setFocus((value) => Math.min(rows.length - 1, value + 1));
+          }
+          if (event.key === 'ArrowLeft' && current) {
+            event.preventDefault();
+            if (current.children?.length && !folded.includes(current.id)) setFolded((value) => (value.includes(current.id) ? value : [...value, current.id]));
+            else {
+              const parent = rows.slice(0, focus).reverse().find((row) => row.depth < current.depth);
+              if (parent) setFocus(rows.findIndex((row) => row.id === parent.id));
+            }
+          }
         }}
       >
         {rows.some((row) => row.status === 'running') ? (

@@ -55,6 +55,66 @@ html.dark, html[data-theme="dark"] {
 .animate-marquee { animation: marquee linear infinite; }
 .animate-marquee-y { animation: marquee-y linear infinite; }
 .animate-marquee-y-rev { animation: marquee-y-rev linear infinite; }
+@keyframes tick-wave {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes shimmer-slide {
+  from { background-position: 120% 0; }
+  to { background-position: -20% 0; }
+}
+@keyframes handoff-flow {
+  to { stroke-dashoffset: -14; }
+}
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes check-pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes badge-halo {
+  0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+  100% { box-shadow: 0 0 0 6px transparent; opacity: 0.4; }
+}
+@keyframes dialog-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheen-sweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+.tick-wave { transform-origin: bottom; animation: tick-wave 420ms ease-out both; }
+.shimmer-slide {
+  background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  background-size: 200% 100%;
+  animation: shimmer-slide 1.4s linear infinite;
+}
+.handoff-flow { animation: handoff-flow 900ms linear infinite; }
+.card-rise { animation: card-rise 280ms ease-out both; }
+.check-pop { animation: check-pop 280ms ease-out both; }
+.badge-halo { animation: badge-halo 1.8s ease-out infinite; }
+.dialog-rise { animation: dialog-rise 180ms ease-out both; }
+.sheen-sweep { animation: sheen-sweep 1.6s linear infinite; }
+.ui-sklc-loading { animation-delay: 150ms; }
+dialog[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.4);
+  color: inherit;
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

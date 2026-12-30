@@ -47,13 +47,15 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
     onChange?.(snappedStart, snappedEnd);
   };
   return (
-    <section aria-label={title} data-motion={reduced ? 'still' : 'glide'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'glide'} className={cn('@container rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
       </div>
       <div className="relative mt-3 h-10 rounded-lg bg-slate-50 dark:bg-slate-800">
-        <span className={cn('absolute top-2 h-6 rounded-md bg-sky-200', !reduced && 'transition-[left,width] duration-300')} style={{ left: `${((from - fromBound) / span) * 100}%`, width: `${((currentEnd - from) / span) * 100}%` }} />
+        <span className={cn('absolute top-2 h-6 overflow-hidden rounded-md bg-sky-200', !reduced && 'transition-[left,width] duration-300')} style={{ left: `${((from - fromBound) / span) * 100}%`, width: `${((currentEnd - from) / span) * 100}%` }}>
+          {nowMin >= from && nowMin <= currentEnd && !reduced ? <span className="sheen-sweep absolute inset-y-0 w-8 bg-white/50" /> : null}
+        </span>
         <span className="absolute top-0 h-10 w-px bg-slate-900 dark:bg-slate-100" style={{ left: `${((nowMin - fromBound) / span) * 100}%` }} aria-hidden />
         <button
           type="button"
@@ -71,6 +73,24 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
             const delta = (event.shiftKey ? 30 : step) * (event.key === 'ArrowRight' ? 1 : -1);
             move(from + delta, currentEnd + delta);
           }}
+          onPointerDown={(event) => {
+            const track = event.currentTarget.parentElement;
+            if (!track) return;
+            const origin = event.clientX;
+            const startFrom = from;
+            const startEnd = currentEnd;
+            const width = track.getBoundingClientRect().width || 1;
+            const onMove = (moveEvent: PointerEvent) => {
+              const delta = Math.round((((moveEvent.clientX - origin) / width) * span) / step) * step;
+              move(startFrom + delta, startEnd + delta);
+            };
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          }}
         >
           {who ? (
             <span className="inline-flex items-center gap-1 px-2 text-[10px]">
@@ -79,7 +99,7 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
                   {Array.from({ length: 9 }, (_, index) => <span key={index} className="rounded-[1px] bg-sky-800" />)}
                 </span>
               ) : null}
-              {who}
+              <span className="@max-[420px]:sr-only">{who}</span>
             </span>
           ) : null}
         </button>
@@ -94,7 +114,7 @@ export function RunWindow({ range, start = 9, end, now = 14, onChange, step = 1,
           move(from, currentEnd + (event.key === 'ArrowRight' ? step : -step));
         }} />
       </div>
-      <p className="mt-2 text-xs text-slate-500">{label ?? `${clock(from)} – ${clock(currentEnd)} · ${Math.round((currentEnd - from) / 60)}h`}</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-300">{label ?? `${clock(from)} – ${clock(currentEnd)} · ${Math.round((currentEnd - from) / 60)}h`}</p>
       {children}
     </section>
   );

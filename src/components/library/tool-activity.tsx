@@ -36,15 +36,15 @@ export function ToolActivity({ tools, days, title = 'Tool Activity', unit = 'cal
   const reduced = usePrefersReducedMotion();
   const current = cursor && dayRows[cursor.day] ? `${list[cursor.tool]?.name ?? 'Tool'}, ${dayRows[cursor.day].label}, ${dayRows[cursor.day].counts[cursor.tool] ?? 0} ${unit}` : `${dayRows.length} days, ${list.length} tools`;
   return (
-    <section aria-label={title} data-motion={reduced ? 'still' : 'wave'} className={cn('rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
+    <section aria-label={title} data-motion={reduced ? 'still' : 'wave'} className={cn('@container rounded-xl border bg-white p-4 dark:border-slate-700 dark:bg-slate-900', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-semibold dark:text-slate-100">{title}</h3>
         <div className="flex items-center gap-2">
-          <p className="text-sm tabular-nums">Today · {today.toLocaleString()} {unit}</p>
+          <p className="text-sm tabular-nums dark:text-slate-200">Today · {today.toLocaleString()} {unit}</p>
           {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
         </div>
       </div>
-      <p className="text-xs text-slate-500">{total.toLocaleString()} {unit} · {dayRows.length} days · {list.length} tools</p>
+      <p className="text-xs text-slate-500 dark:text-slate-300">{total.toLocaleString()} {unit} · {dayRows.length} days · {list.length} tools</p>
       {dayRows.length ? (
         <div
           tabIndex={0}
@@ -65,7 +65,7 @@ export function ToolActivity({ tools, days, title = 'Tool Activity', unit = 'cal
         >
           {list.map((tool, toolIndex) => (
             <div key={tool.id} className="flex items-center gap-1">
-              <span className="w-20 truncate text-xs text-slate-500">{tool.name}</span>
+              <span className="w-20 truncate text-xs text-slate-500 dark:text-slate-300">{tool.name}</span>
               <div className="flex flex-1 gap-1">
                 {dayRows.map((day, dayIndex) => {
                   const calls = day.counts[toolIndex] ?? 0;
@@ -74,8 +74,8 @@ export function ToolActivity({ tools, days, title = 'Tool Activity', unit = 'cal
                     <span
                       key={`${tool.id}-${day.label}`}
                       title={`${tool.name} ${day.label} ${calls}`}
-                      className={cn('h-3 flex-1 rounded-sm', cursor && !hot && 'opacity-30')}
-                      style={{ background: tool.color, opacity: cursor && !hot ? 0.3 : 0.25 + (calls / max) * 0.75 }}
+                      className={cn('h-3 flex-1 rounded-sm @max-[400px]:h-2', dayIndex === 0 && 'opacity-40', cursor && !hot && 'opacity-30', !reduced && 'tick-wave')}
+                      style={{ background: tool.color, opacity: cursor && !hot ? 0.3 : dayIndex === 0 ? 0.4 : 0.25 + (calls / max) * 0.75, animationDelay: reduced ? undefined : `${(dayIndex + toolIndex) * 30}ms` }}
                     />
                   );
                 })}
@@ -88,7 +88,7 @@ export function ToolActivity({ tools, days, title = 'Tool Activity', unit = 'cal
         {list.map((tool) => (
           <li key={tool.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
             <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: tool.color }} />{tool.name}</span>
-            <span className="text-slate-500">{tool.calls.toLocaleString()} {unit}</span>
+            <span className="text-slate-500 dark:text-slate-300">{tool.calls.toLocaleString()} {unit}</span>
           </li>
         ))}
       </ul>

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { usePrefersReducedMotion } from '../../lib/motion';
+import { Avatar } from '../../ui/avatar';
 import { Badge, statusTone } from '../../ui/badge';
 import { Button } from '../../ui/button';
+import { EmptyState } from '../../ui/empty-state';
 import { elapsedMs, useNow } from '../../lib/clock';
 import { cn } from '../../lib/cn';
 import { formatDuration, statusLabel } from '../../lib/format';
@@ -53,10 +55,12 @@ export function AgentLanes({
         <h2 className="font-semibold">{title}</h2>
         <span aria-live="polite">{waiting} need you</span>
       </div>
+      {!agents.length || !tasks.length ? <EmptyState title="No agents on the timeline" description="Lanes appear when a run has agents and tasks." /> : null}
       <div className="space-y-3">
         {agents.map((agent) => (
           <div key={agent.id} className="grid grid-cols-[140px_1fr] gap-3 max-[520px]:grid-cols-[40px_1fr]">
             <div>
+              <Avatar name={agent.name} src={agent.avatar} size={24} className="hidden max-[520px]:inline-flex" />
               <div className="text-sm font-medium max-[520px]:sr-only">{agent.name}</div>
               <div className="text-xs text-slate-500 max-[520px]:hidden">{agent.model}</div>
               {!tasks.some((task) => task.agentId === agent.id && (task.status === 'running' || task.status === 'waiting')) ? (
@@ -77,8 +81,8 @@ export function AgentLanes({
                       aria-label={`${agent.name}, ${task.title}, ${statusLabel(task.status)}, ${formatDuration(elapsedMs(task.start, task.end, clock) ?? 0)}`}
                       className={cn(
                         'w-full rounded-md border bg-white px-2 py-1 text-left text-xs dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100',
-                        task.status === 'running' && !reduced && 'animate-pulse',
-                        task.status === 'waiting' && !reduced && 'ring-2 ring-amber-300',
+                        task.status === 'running' && !reduced && 'shimmer-slide',
+                        task.status === 'waiting' && !reduced && 'ring-2 ring-amber-300 animate-pulse',
                       )}
                       onClick={() => {
                         if (task.status === 'waiting') setOpenId(open ? null : task.id);
@@ -124,7 +128,7 @@ export function AgentLanes({
                       <>
                         <span className="sr-only">Hands off to {task.handoffTo}</span>
                         <svg aria-hidden data-handoff={task.handoffTo} className="pointer-events-none absolute left-full top-3 h-8 w-10 overflow-visible">
-                          <path d="M 0 8 C 16 8, 16 24, 36 24" fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray={reduced ? undefined : '4 3'} className={reduced ? undefined : 'animate-pulse'} data-flow={reduced ? 'still' : 'flow'} />
+                          <path d="M 0 8 C 16 8, 16 24, 36 24" fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray={reduced ? undefined : '4 3'} className={reduced ? undefined : 'handoff-flow'} data-flow={reduced ? 'still' : 'flow'} />
                         </svg>
                       </>
                     ) : null}

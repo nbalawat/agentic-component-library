@@ -4,6 +4,7 @@ import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { EmptyState } from '../components/library/empty-state';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { usePrefersReducedMotion } from '../lib/motion';
 
 export type Plan = {
@@ -38,9 +39,11 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
   const [picked, setPicked] = useState<string | null>(null);
   const saving = Math.max(0, ...plans.map((plan) => (plan.monthly && plan.yearly && plan.monthly > plan.yearly ? Math.round((1 - plan.yearly / plan.monthly) * 100) : 0)));
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const cols = width === 0 || width >= 860 ? 'grid-cols-3' : 'grid-cols-1';
 
   return (
-    <section aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
+    <section ref={ref} aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
       <div>
         <h2 className="text-lg font-semibold">{title}</h2>
         {subtitle ? <p className="text-sm text-slate-500">{subtitle}</p> : null}
@@ -74,7 +77,7 @@ export function PricingPlans({ plans, title = 'Choose your plan', subtitle, defa
         {billing === 'yearly' && saving ? <span className="text-sm text-emerald-700">−{saving}%</span> : null}
       </div>
       {!plans.length ? <EmptyState title="No plans" description="Plans will show here when they are available." /> : (
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className={cn('grid gap-3', cols)}>
           {plans.map((plan) => {
             const amount = billing === 'yearly' ? plan.yearly : plan.monthly;
             const detailsOpen = Boolean(open[plan.id]);

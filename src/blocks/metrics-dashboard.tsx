@@ -10,8 +10,12 @@ export type MetricsDay = { date: Date; revenue: number; orders: number; refunded
 export type MetricsDashboardProps = {
   title?: string;
   site?: string;
+  range?: '7d' | '30d' | '90d';
   defaultRange?: '7d' | '30d' | '90d';
+  metric?: 'revenue' | 'orders' | 'aov' | 'refunds';
   defaultMetric?: 'revenue' | 'orders' | 'aov' | 'refunds';
+  onRangeChange?: (range: '7d' | '30d' | '90d') => void;
+  onMetricChange?: (metric: 'revenue' | 'orders' | 'aov' | 'refunds') => void;
   onExport?: (range: string, metric: string) => void;
   data: MetricsDay[];
   products: { name: string; share: number }[];
@@ -25,8 +29,12 @@ const RANGE_DAYS = { '7d': 7, '30d': 30, '90d': 90 } as const;
 export function MetricsDashboard({
   title = 'Sales',
   site = 'Northwind Store',
+  range: rangeProp,
   defaultRange = '30d',
+  metric: metricProp,
   defaultMetric = 'revenue',
+  onRangeChange,
+  onMetricChange,
   onExport,
   data,
   products,
@@ -34,8 +42,18 @@ export function MetricsDashboard({
   currency = 'USD',
   className,
 }: MetricsDashboardProps) {
-  const [range, setRange] = useState(defaultRange);
-  const [metric, setMetric] = useState(defaultMetric);
+  const [innerRange, setInnerRange] = useState(defaultRange);
+  const [innerMetric, setInnerMetric] = useState(defaultMetric);
+  const range = rangeProp ?? innerRange;
+  const metric = metricProp ?? innerMetric;
+  const setRange = (next: '7d' | '30d' | '90d') => {
+    if (rangeProp === undefined) setInnerRange(next);
+    onRangeChange?.(next);
+  };
+  const setMetric = (next: 'revenue' | 'orders' | 'aov' | 'refunds') => {
+    if (metricProp === undefined) setInnerMetric(next);
+    onMetricChange?.(next);
+  };
   const [bars, setBars] = useState(false);
   const [compare, setCompare] = useState(true);
   const [exported, setExported] = useState(false);

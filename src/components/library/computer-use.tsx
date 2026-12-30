@@ -86,7 +86,7 @@ export function ComputerUse({
                 <span>Vendor portal</span>
                 <span className="rounded-full bg-white px-2 py-0.5">Step {Math.min(current + 1, Math.max(list.length, 1))} of {Math.max(list.length, 1)}</span>
               </div>
-              <p className={cn('truncate text-lg font-medium text-slate-900', status === 'running' && !yours && !reduced && 'animate-pulse')}>{list[current]?.title ?? 'Waiting'}</p>
+              <p className={cn('truncate text-lg font-medium text-slate-900', status === 'running' && !yours && !reduced && 'shimmer-slide')}>{list[current]?.title ?? 'Waiting'}</p>
               {list[current]?.detail ? <p className="mt-1 truncate text-sm text-slate-500 max-[420px]:hidden">{list[current].detail}</p> : null}
               <form className="mt-4 space-y-3 rounded-lg bg-white p-3 shadow-sm" onSubmit={(event) => event.preventDefault()}>
                 <label className="block text-sm">Company name<input aria-label="Company name" placeholder="Northwind Labs" className="mt-1 h-9 w-full rounded-md border px-3" defaultValue="Northwind Labs" readOnly={!yours} /></label>
@@ -96,14 +96,14 @@ export function ComputerUse({
               </form>
             </>
           )}
-          {!yours && status !== 'done' ? (
+          {status !== 'done' ? (
             <span
               aria-hidden
-              className={cn('pointer-events-none absolute', !reduced && 'transition-all duration-500')}
+              className={cn('pointer-events-none absolute', yours && 'opacity-50', !reduced && 'transition-all duration-500')}
               style={{ left: `${cursorLeft}%`, top: `${cursorTop}%` }}
               data-cursor={reduced ? 'still' : 'glide'}
             >
-              <span className={cn('block h-4 w-4 rounded-full border-2 border-white bg-sky-600 shadow', status === 'running' && !reduced && 'animate-pulse')} data-press={status === 'running' && !reduced ? 'true' : 'false'} />
+              <span className={cn('block h-4 w-4 rounded-full border-2 border-white bg-sky-600 shadow', status === 'running' && !reduced && 'scale-90')} data-press={status === 'running' && !reduced ? 'true' : 'false'} />
               <span className="absolute left-4 top-3 whitespace-nowrap rounded bg-sky-700 px-1.5 py-0.5 text-[10px] text-white">{who}</span>
             </span>
           ) : null}

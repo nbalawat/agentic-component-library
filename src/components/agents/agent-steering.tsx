@@ -48,19 +48,19 @@ export function AgentSteering({
       {agent ? <p className="text-xs text-slate-500">{agent}</p> : null}
       <ol aria-label="Plan" className="mt-3 space-y-2">
         {steps.map((step) => (
-          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} data-landed={step.status === 'active' && (live.startsWith('Applied') || live.startsWith('Interrupted')) ? 'true' : undefined} className={cn('rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100', step.status === 'active' && !reduced && 'animate-pulse', step.status === 'active' && live && !reduced && 'transition-colors duration-500')}>
-            <span>{step.status === 'done' ? <span>Done </span> : step.status === 'active' ? <span>Active </span> : null}{step.title}</span>
-            {step.notes?.map((note) => <div key={note.id} className={cn('text-xs text-slate-500', !reduced && 'transition-opacity duration-500')}>{note.text}</div>)}
+          <li key={step.id} aria-current={step.status === 'active' ? 'step' : undefined} data-landed={step.status === 'active' && (live.startsWith('Applied') || live.startsWith('Interrupted')) ? 'true' : undefined} className={cn('rounded-lg border p-2 text-sm dark:border-slate-700 dark:text-slate-100', step.status === 'active' && !reduced && 'shimmer-slide', step.status === 'active' && live && !reduced && 'bg-sky-50 transition-colors duration-500')}>
+            <span>{step.status === 'done' ? <span className={cn(!reduced && 'check-pop')}>Done </span> : step.status === 'active' ? <span>Active </span> : null}{step.title}</span>
+            {step.notes?.map((note) => <div key={note.id} data-glide={reduced ? 'still' : 'in'} className={cn('text-xs text-slate-500', !reduced && 'transition-[transform,opacity] duration-[620ms]')}>{note.text}</div>)}
           </li>
         ))}
       </ol>
-      <ul className="mt-3 space-y-1">
+      <ul className={cn('mt-3 space-y-1 overflow-hidden', !reduced && 'transition-[max-height] duration-300')} style={{ maxHeight: queue.length ? `${queue.length * 48}px` : 0 }}>
         {queue.map((note) => (
           <li key={note.id} className="flex items-center justify-between text-sm">
             <span>{note.text}</span>
             <span className="flex gap-1">
-              <Button size="sm" variant="ghost" aria-label={`Apply now: ${note.text}`} onClick={() => { onInterrupt?.(note.text, note.id); setLive(`Applied now: ${note.text}`); }}>Now</Button>
-              <Button size="sm" variant="ghost" aria-label={`Remove ${note.text}`} onClick={() => onRemove?.(note.id)}>✕</Button>
+              <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" aria-label={`Apply now: ${note.text}`} onClick={() => { onInterrupt?.(note.text, note.id); setLive(`Applied now: ${note.text}`); }}>Now</Button>
+              <Button size="sm" variant="ghost" className="pointer-coarse:min-h-11" aria-label={`Remove ${note.text}`} onClick={() => onRemove?.(note.id)}>✕</Button>
             </span>
           </li>
         ))}

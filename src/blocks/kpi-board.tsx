@@ -3,6 +3,7 @@ import { Button } from '../components/library/button';
 import { StatCard } from '../components/library/stat-card';
 import { TrendChart } from '../components/library/trend-chart';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { usePrefersReducedMotion } from '../lib/motion';
 
 export type KpiBoardData = {
@@ -165,9 +166,12 @@ export function KpiBoard({
   const currentSegment = segment ?? innerSegment;
   const board = data[currentRange] ?? Object.values(data)[0];
   const overview = board?.overview.segments?.[currentSegment] ?? board?.overview;
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const statsCols = width === 0 || width >= 820 ? 'grid-cols-3' : width >= 600 ? 'grid-cols-2' : 'grid-cols-1';
+  const split = width === 0 || width >= 820;
 
   return (
-    <section aria-label={title ?? 'KPI board'} className={cn('space-y-3 dark:text-slate-100', className)}>
+    <section ref={ref} aria-label={title ?? 'KPI board'} className={cn('space-y-3 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {title ? <h2 className="text-lg font-semibold">{title}</h2> : <span />}
         <Picker
@@ -180,7 +184,7 @@ export function KpiBoard({
           }}
         />
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={cn('grid gap-3', statsCols)}>
         {(board?.stats ?? []).slice(0, 3).map((stat) => (
           <StatCard
             key={stat.id}
@@ -193,7 +197,7 @@ export function KpiBoard({
           />
         ))}
       </div>
-      <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
+      <div className={cn('grid gap-3', split && 'grid-cols-[2fr_1fr]')}>
         <div className="rounded-xl border bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
           {segments?.length ? (
             <Picker

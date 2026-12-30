@@ -72,13 +72,13 @@ export function Avatar({
           {Array.from({ length: 9 }, (_, index) => (
             <span
               key={index}
-              className={cn('h-1 w-1 rounded-[1px]', working && 'animate-pulse motion-reduce:animate-none')}
-              style={{ background: color ?? '#0f172a', animationDelay: `${(index % 3) * 80}ms` }}
+              className={cn('h-1 w-1 rounded-[1px]', working && 'motion-reduce:animate-none')}
+              style={{ background: color ?? '#0f172a', animation: working ? `pixel-twinkle 1.2s ease-in-out ${(Math.floor(index / 3) + (index % 3)) * 80}ms infinite` : undefined }}
             />
           ))}
         </span>
       ) : showImage ? (
-        <img src={src} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+        <img src={src} alt="" className="h-full w-full object-cover opacity-0 transition-opacity duration-200 motion-reduce:opacity-100 motion-reduce:transition-none" onLoad={(event) => { event.currentTarget.style.opacity = '1'; }} onError={() => setFailed(true)} />
       ) : (
         <span aria-hidden>{initials}</span>
       )}

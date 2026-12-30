@@ -55,26 +55,26 @@ export function AgentTimeSplit({ slices, title = 'Agent Time Split', live, ticks
           {onAction ? <button type="button" className="text-xs" onClick={onAction}>Open</button> : null}
         </div>
       </div>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{shown(list.reduce((sum, slice) => sum + slice.value, 0))}<span className="ml-1 text-sm font-normal text-slate-500">hours this week</span></p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{shown(list.reduce((sum, slice) => sum + slice.value, 0))}<span className="ml-1 text-sm font-normal text-slate-500 dark:text-slate-300">hours this week</span></p>
       <div className="mt-3 flex h-8 items-end gap-px" aria-hidden>
-        {marks.map((mark) => (
-          <span key={mark.key} className={cn('w-full rounded-sm', mark.color, hot && hot !== mark.id && 'opacity-30', live && mark.id === list[0]?.id && !reduced && 'animate-pulse')} style={{ height: '100%' }} />
+        {marks.map((mark, index) => (
+          <span key={mark.key} className={cn('w-full rounded-sm', mark.color, !reduced && 'tick-wave', hot && hot !== mark.id && 'opacity-30', live && mark.id === list[0]?.id && !reduced && 'animate-pulse')} style={{ height: '100%', animationDelay: reduced ? undefined : `${index * 12}ms` }} />
         ))}
       </div>
-      <ul className="mt-3 space-y-1 text-sm">
+      <ul className="mt-3 space-y-1 text-sm @max-[420px]:grid @max-[420px]:grid-cols-1">
         {list.map((slice) => (
           <li key={slice.id}>
             <button
               type="button"
               aria-label={`${slice.name}, ${shown(slice.value)}, ${shares[list.indexOf(slice)]}%`}
-              className={cn('flex w-full justify-between rounded px-1', hot === slice.id && 'bg-slate-50')}
+              className={cn('flex w-full justify-between rounded px-1 @max-[420px]:flex-col', hot === slice.id && 'bg-slate-50')}
               onFocus={() => setHot(slice.id)}
               onBlur={() => setHot(null)}
               onMouseEnter={() => setHot(slice.id)}
               onMouseLeave={() => setHot(null)}
             >
               <span>{slice.name}</span>
-              <span className="text-slate-500">{shown(slice.value)} · {shares[list.indexOf(slice)]}%</span>
+              <span className="text-slate-500 dark:text-slate-300">{shown(slice.value)} · {shares[list.indexOf(slice)]}%</span>
             </button>
           </li>
         ))}

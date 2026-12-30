@@ -4,6 +4,7 @@ import { Card } from '../components/library/card';
 import { EmptyState } from '../components/library/empty-state';
 import { usePrefersReducedMotion } from '../lib/motion';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { inertProps } from './shared';
 
 export type Testimonial = {
@@ -35,7 +36,7 @@ function QuoteCard({ item, hidden, onFocus, onBlur }: { item: Testimonial; hidde
           <span>
             <span className="block text-sm font-medium">{item.name}{item.verified ? <span className="ml-1 text-xs text-slate-500">Verified customer</span> : null}</span>
             <span className="block text-xs text-slate-500">{[item.role, item.company].filter(Boolean).join(', ')}</span>
-            {item.rating ? <span className="block text-xs" aria-label={`Rated ${item.rating} out of 5`}>{'★'.repeat(item.rating)}</span> : null}
+            {item.rating ? <span className="block text-xs" role="img" aria-label={`Rated ${item.rating} out of 5`}>{'★'.repeat(item.rating)}</span> : null}
           </span>
         </figcaption>
       </figure>
@@ -132,15 +133,18 @@ function WallColumn({
 
 export function TestimonialWall({ items, columns = 3, speed = 28, pauseOnHover = true, label = 'What customers say', className }: TestimonialWallProps) {
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
   if (!items.length) return <EmptyState title="No quotes yet" />;
-  const count = Math.min(columns, items.length);
+  const fitted = width === 0 ? columns : width < 480 ? 1 : width < 740 ? Math.min(2, columns) : columns;
+  const count = Math.min(fitted, items.length);
   const cols = Array.from({ length: count }, (_, index) => items.filter((_, itemIndex) => itemIndex % count === index));
 
   return (
     <section
+      ref={ref}
       aria-label={label}
       data-reduced-motion={reduced ? 'true' : 'false'}
-      className={cn('grid gap-3 dark:text-slate-100', count === 1 ? 'grid-cols-1' : count === 2 ? 'grid-cols-2' : 'grid-cols-1 min-[480px]:grid-cols-2 min-[740px]:grid-cols-3', className)}
+      className={cn('grid gap-3 dark:text-slate-100', count === 1 ? 'grid-cols-1' : count === 2 ? 'grid-cols-2' : 'grid-cols-3', className)}
     >
       {cols.map((col, index) =>
         reduced ? (

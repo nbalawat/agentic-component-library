@@ -112,7 +112,7 @@ export function AgentOpsSidebar({
             </div>
           ) : null}
           {pinned.map((agent) => (
-            <div key={agent.id} className={cn('rounded-lg border p-2 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none dark:border-slate-700', !agent.on && 'opacity-70')}>
+            <div key={agent.id} className={cn('rounded-lg border p-2 transition-transform hover:-translate-y-0.5 motion-reduce:transform-none dark:border-slate-700', current === agent.id && 'bg-slate-100 ring-2 ring-slate-400 dark:bg-slate-800 dark:ring-slate-500', !agent.on && 'opacity-70')} aria-current={current === agent.id ? 'true' : undefined}>
               <div className="flex items-center gap-2 rtl:flex-row-reverse">
                 <button
                   type="button"

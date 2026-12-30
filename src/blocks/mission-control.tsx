@@ -6,6 +6,7 @@ import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { elapsedMs, useNow } from '../lib/clock';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { formatCost, formatDuration, statusLabel } from '../lib/format';
 import type { TreeAgent } from '../lib/tree';
 import {
@@ -76,18 +77,20 @@ export function MissionControl({
   const shownEvents = events.filter((event) => visible.some((agent) => agent.id === event.agent) || current === 'all');
   const shownLeads = current === 'all' ? agents : visible;
   const leadSource = shownLeads.find((agent) => agent.id === openLead) ?? shownLeads[0];
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const split = width === 0 || width >= 860;
   const lead = leadSource && current !== 'all'
     ? { ...leadSource, children: (leadSource.children ?? []).filter((child) => matchesFilter(child, current)) }
     : leadSource;
 
   return (
-    <section aria-label={title} className={cn('space-y-4', className)}>
+    <section ref={ref} aria-label={title} className={cn('space-y-4', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold dark:text-slate-100">{title}</h2>
         <FilterRadios value={current} counts={counts} onChange={setFilter} />
       </div>
       <AgentRecap events={shownEvents} since={since} />
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className={cn('grid min-w-0 gap-4', split && 'grid-cols-[minmax(0,1fr)_280px]')}>
         <div className="space-y-3">
           <div className="grid gap-2 md:grid-cols-3">
             {shownLeads.map((agent) => (
@@ -115,7 +118,7 @@ export function MissionControl({
             if (action === 'dismiss') onDismiss?.(found);
           }} /></div> : null}
         </div>
-        <section aria-label="Inbox" className="space-y-2">
+        <section aria-label="Inbox" className="min-h-48 space-y-2">
           <h3 className="font-medium">Needs you {inbox.length}</h3>
           {inbox.map((agent) => {
             const open = openInbox === agent.id;

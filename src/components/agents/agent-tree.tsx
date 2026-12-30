@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Loader2 } from 'lucide-react';
 import { Avatar } from '../../ui/avatar';
 import { Badge, statusTone } from '../../ui/badge';
 import { Button } from '../../ui/button';
@@ -64,15 +64,24 @@ function AgentCard({
   const cost = children.length ? branchCost(agent) : agent.cost;
   const climbing = branchRunning(agent);
   const [leaving, setLeaving] = useState(false);
+  const [rising, setRising] = useState(!reduced && depth > 0);
   useEffect(() => {
     if (!folded || reduced || !children.length) {
       setLeaving(false);
       return;
     }
     setLeaving(true);
-    const timer = window.setTimeout(() => setLeaving(false), 240);
+    const timer = window.setTimeout(() => setLeaving(false), 240 + (children.length - 1) * 80);
     return () => window.clearTimeout(timer);
   }, [folded, reduced, children.length]);
+  useEffect(() => {
+    if (reduced) {
+      setRising(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setRising(false), 280 + depth * 80);
+    return () => window.clearTimeout(timer);
+  }, [depth, reduced]);
 
   return (
     <div className={cn('agent-tree-node', depth > 0 && 'agent-tree-child min-[560px]:min-w-0 min-[560px]:max-w-[220px] min-[560px]:flex-1')} data-depth={depth}>
@@ -84,15 +93,17 @@ function AgentCard({
         aria-label={`${agent.name}: ${statusLabel(agent.status)}`}
         aria-expanded={children.length ? !folded : undefined}
         aria-selected={undefined}
-        tabIndex={0}
+        tabIndex={onSelect || children.length ? 0 : -1}
         className={cn(
           'flex min-h-[7.5rem] w-[220px] max-w-full min-w-0 flex-col rounded-xl border bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
           depth > 0 && 'min-[560px]:w-full',
           muted && 'opacity-60',
           !reduced && 'transition-[transform,opacity] duration-300',
+          rising && !reduced && 'card-rise',
           leaving && 'pointer-events-none opacity-0',
         )}
         data-motion={reduced ? 'still' : 'glide'}
+        data-rise={rising && !reduced ? 'in' : 'settled'}
         style={leaveDelay ? { transitionDelay: `${leaveDelay}ms` } : undefined}
         onClick={() => onSelect?.(agent)}
         onKeyDown={(event) => {
@@ -120,13 +131,15 @@ function AgentCard({
                   }}
                 >
                   <Badge tone={statusTone(agent.status)}>
-                    <span aria-hidden>{agent.status === 'waiting' ? '◷' : '!'}</span>
+                    <span aria-hidden>{agent.status === 'waiting' ? <Clock className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}</span>
                     {agent.status === 'waiting' ? 'Needs you' : 'Failed'}
                   </Badge>
                 </button>
               ) : (
                 <Badge tone={statusTone(agent.status)} live={agent.status === 'running' && !reduced}>
-                  <span aria-hidden>{agent.status === 'running' ? '◌' : agent.status === 'done' ? '✓' : ''}</span>
+                  <span aria-hidden>
+                    {agent.status === 'running' ? <Loader2 className={cn('h-3 w-3', !reduced && 'animate-spin')} /> : agent.status === 'done' ? <Check className={cn('h-3 w-3', !reduced && 'check-pop')} /> : null}
+                  </span>
                   {statusLabel(agent.status)}
                 </Badge>
               )}
@@ -234,7 +247,7 @@ export function AgentTree({
   useLayoutEffect(() => {
     const node = treeRef.current;
     if (!node) return;
-    const measure = () => {
+    const measure = (followOnly = false) => {
       const box = node.getBoundingClientRect();
       const cards = [...node.querySelectorAll<HTMLElement>('[data-agent-card]')];
       const next: { key: string; d: string; muted: boolean; fresh: boolean }[] = [];
@@ -242,7 +255,7 @@ export function AgentTree({
         const id = card.dataset.agentCard ?? '';
         const previous = places.current.get(id);
         const current = card.getBoundingClientRect();
-        if (previous && !reduced && (previous.left !== current.left || previous.top !== current.top)) {
+        if (!followOnly && previous && !reduced && (previous.left !== current.left || previous.top !== current.top)) {
           const dx = previous.left - current.left;
           const dy = previous.top - current.top;
           card.dataset.glide = 'from';
@@ -252,8 +265,14 @@ export function AgentTree({
             card.style.transform = '';
             card.dataset.glide = 'to';
           });
+          const followUntil = performance.now() + 320;
+          const follow = () => {
+            measure(true);
+            if (performance.now() < followUntil) requestAnimationFrame(follow);
+          };
+          requestAnimationFrame(follow);
         }
-        places.current.set(id, current);
+        if (!followOnly) places.current.set(id, current);
         const parentId = card.dataset.parent;
         if (!parentId) continue;
         const parent = node.querySelector<HTMLElement>(`[data-agent-card="${parentId}"]`);
@@ -282,12 +301,13 @@ export function AgentTree({
       }
     };
     measure();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const remeasure = () => measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
     observer?.observe(node);
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', remeasure);
     return () => {
       observer?.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', remeasure);
     };
   }, [root, folded, clock, reduced]);
 
@@ -307,18 +327,31 @@ export function AgentTree({
       const items = [...node.querySelectorAll<HTMLElement>('[role="treeitem"]')];
       const index = items.indexOf(document.activeElement as HTMLElement);
       if (index < 0) return;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      const card = items[index];
+      const id = card.dataset.agentCard ?? '';
+      const branch = agents.find((agent) => agent.id === id);
+      if (event.key === 'ArrowDown') {
         event.preventDefault();
         items[Math.min(items.length - 1, index + 1)]?.focus();
       }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      if (event.key === 'ArrowUp') {
         event.preventDefault();
         items[Math.max(0, index - 1)]?.focus();
+      }
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        if (branch?.children?.length && foldedSet.has(id)) toggle(id);
+        else node.querySelector<HTMLElement>(`[data-parent="${id}"]`)?.focus();
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        if (branch?.children?.length && !foldedSet.has(id)) toggle(id);
+        else if (card.dataset.parent) node.querySelector<HTMLElement>(`[data-agent-card="${card.dataset.parent}"]`)?.focus();
       }
     };
     node.addEventListener('keydown', onKey);
     return () => node.removeEventListener('keydown', onKey);
-  }, []);
+  }, [agents, foldedSet]);
 
   const answers: ResolveAction[] = active?.status === 'failed' ? ['dismiss', 'retry'] : ['approve', 'reject'];
 
@@ -341,6 +374,7 @@ export function AgentTree({
               strokeDasharray={1}
               strokeDashoffset={reduced || !link.fresh ? 0 : 1}
               data-draw={reduced || !link.fresh ? 'settled' : 'in'}
+              data-follow="frame"
               className={reduced ? undefined : 'transition-[stroke-dashoffset,d] duration-500'}
             />
           ))}

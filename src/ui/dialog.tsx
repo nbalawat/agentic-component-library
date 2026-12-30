@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useId, useRef } from 'react';
-import { Card } from './card';
 import { cn } from '../lib/cn';
+import { usePrefersReducedMotion } from '../lib/motion';
 import { Portal } from '../lib/portal';
 
 type DialogProps = {
@@ -39,19 +39,28 @@ export function Dialog({
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const reduced = usePrefersReducedMotion();
   const close = () => {
     onClose?.();
     onOpenChange?.(false);
   };
 
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!open) {
+      if (dialog.open) dialog.close();
+      return;
+    }
     const previous = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    const body = panel?.querySelector<HTMLElement>('[data-dialog-body]');
-    const preferred = initialFocus ? panel?.querySelector<HTMLElement>(initialFocus) : null;
-    const focusable = preferred ?? body?.querySelector<HTMLElement>(FOCUSABLE) ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    const body = dialog.querySelector<HTMLElement>('[data-dialog-body]');
+    const preferred = initialFocus ? dialog.querySelector<HTMLElement>(initialFocus) : null;
+    const focusable = preferred ?? body?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog.querySelector<HTMLElement>(FOCUSABLE);
     focusable?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -60,8 +69,8 @@ export function Dialog({
         event.preventDefault();
         close();
       }
-      if (event.key !== 'Tab' || !panel) return;
-      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
+      if (event.key !== 'Tab') return;
+      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -73,31 +82,37 @@ export function Dialog({
         first.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
+    const onCancel = (event: Event) => {
+      event.preventDefault();
+      close();
+    };
+    dialog.addEventListener('keydown', onKey);
+    dialog.addEventListener('cancel', onCancel);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      dialog.removeEventListener('keydown', onKey);
+      dialog.removeEventListener('cancel', onCancel);
       document.body.style.overflow = previousOverflow;
+      if (dialog.open) dialog.close();
       previous?.focus();
     };
-  }, [open, onClose, onOpenChange]);
+  }, [open, onClose, onOpenChange, initialFocus]);
 
   if (!open) return null;
   return (
     <Portal>
-      <div
-        className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-0 sm:place-items-center sm:p-4"
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={title ? titleId : undefined}
+        aria-describedby={description ? descId : undefined}
+        className={cn(
+          'fixed inset-0 z-50 m-0 grid max-h-none max-w-none place-items-end bg-black/40 p-0 text-inherit backdrop:bg-black/40 sm:place-items-center sm:p-4',
+          !reduced && 'dialog-rise',
+        )}
         onMouseDown={(event) => {
           if (event.target === event.currentTarget && closeOnBackdrop) close();
         }}
       >
-        <Card
-          ref={panelRef as never}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={title ? titleId : undefined}
-          aria-describedby={description ? descId : undefined}
-          className={cn('flex max-h-[90vh] w-full flex-col rounded-t-2xl p-0 shadow-lg sm:rounded-lg', WIDTH[size], className)}
-        >
+        <div className={cn('flex max-h-[90vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white p-0 shadow-lg dark:border-slate-700 dark:bg-slate-900 sm:rounded-lg', WIDTH[size], className)}>
           <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
             <div className="min-w-0">
               {title ? <h3 id={titleId} className="break-words text-lg font-semibold">{title}</h3> : null}
@@ -111,8 +126,8 @@ export function Dialog({
           </div>
           <div data-dialog-body className="min-h-0 flex-1 overflow-auto px-4 py-3">{children}</div>
           {footer ? <div className="flex flex-wrap justify-end gap-2 border-t px-4 py-3">{footer}</div> : null}
-        </Card>
-      </div>
+        </div>
+      </dialog>
     </Portal>
   );
 }

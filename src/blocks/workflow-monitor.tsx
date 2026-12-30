@@ -35,7 +35,7 @@ export function WorkflowMonitor({ title = 'Workflow', agent, runs, from, to, now
           </div>
         ) : null}
       </div>
-      <div className="p-3">
+      <div className="overflow-x-auto p-3">
         <ComputerUse
           {...agent}
           title="Agent browser"

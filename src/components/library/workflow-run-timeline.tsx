@@ -85,6 +85,7 @@ export function WorkflowRunTimeline({ runs, title = 'Runs', from, to, now, label
                   <span className="relative h-3 rounded-full bg-white">
                     <span className={cn('absolute top-0 h-3 rounded-full', run.status === 'failed' ? 'bg-rose-400' : run.status === 'running' ? cn('bg-pink-400', !reduced && 'animate-pulse') : 'bg-emerald-400', focus === run.id && 'ring-2 ring-sky-400')} style={{ left: `${Math.max(0, left)}%`, width: `${Math.min(100 - Math.max(0, left), width)}%` }} data-sheen={run.status === 'running' && !reduced ? 'true' : undefined} />
                     {run.status === 'running' && !reduced ? <span className="absolute top-0 h-3 w-3 -translate-x-1/2 rounded-full bg-pink-500 ring-2 ring-pink-200 animate-ping" style={{ left: `${Math.min(100, Math.max(0, left + width))}%` }} aria-hidden data-ping="running" /> : null}
+                    {(run.status === 'waiting' || run.status === 'needs') && !reduced ? <span className="absolute top-0 h-3 w-3 -translate-x-1/2 rounded-full border border-dashed border-amber-500 animate-ping [animation-duration:700ms]" style={{ left: `${Math.min(100, Math.max(0, left + width))}%` }} aria-hidden data-ping="waiting" /> : null}
                     {run.phases.map((phase) => {
                       const phaseLeft = ((phase.start - start) / span) * 100;
                       const phaseWidth = Math.max(phase.end === phase.start ? 0 : 2, ((phase.end - phase.start) / span) * 100);

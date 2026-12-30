@@ -53,6 +53,9 @@ export function LiveSession({
 }: LiveSessionProps) {
   const [inner, setInner] = useState<string | null>(null);
   const [plan, setPlan] = useState(status);
+  useEffect(() => {
+    setPlan(status);
+  }, [status]);
   const focus = focusAgent !== undefined ? focusAgent : inner;
   const setFocus = (id: string | null) => {
     if (focusAgent === undefined) setInner(id);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AgentGallery,
   AgentOpsSidebar,
@@ -155,6 +155,14 @@ function mapAgents(agents: MissionAgent[], id: string, patch: Partial<MissionAge
 export function BlocksGallery() {
   const [slug, setSlug] = useState<(typeof BLOCKS)[number]['slug']>('run-inspector');
   const [dark, setDark] = useState(false);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'default';
+    return () => {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.dataset.theme = 'default';
+    };
+  }, [dark]);
   const [notice, setNotice] = useState('Pick a block and use it. Actions update this page.');
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -349,7 +357,7 @@ export function BlocksGallery() {
                 { id: 'invoices', name: 'Invoice logger', on: opsOn.invoices, color: '#0f766e', runs: 48, tools: [{ id: 'stripe', name: 'Stripe' }] },
               ]}
               onToggleAgent={(id, on) => { setOpsOn((current) => ({ ...current, [id]: on })); setNotice(`${id} ${on ? 'running' : 'paused'}`); }}
-              onSelectAgent={(id) => setNotice(`Opened ${id}`)}
+              onSelectAgent={(id) => { setOpsCurrent(id); setNotice(`Opened ${id}`); }}
               activity={{ hours: [4, 6, 3, 8, 12, 9, 7, 11, 14, 10, 8, 6, 9, 13, 15, 12, 8, 5, 7, 9, 11, 10, 6, 4], retries: [14], status: { label: 'Healthy' } }}
               user={{ name: 'Priya Shah', detail: 'Ops lead', onSettings: () => setNotice('Ops settings opened') }}
               current={opsCurrent}
@@ -538,7 +546,7 @@ export function BlocksGallery() {
               segments={[{ id: 'all', label: 'All items' }, { id: 'team', label: 'Team' }]}
               data={{
                 '7d': {
-                  stats: [{ id: 'rev', label: 'Total revenue', value: '$28k', change: 0.08, series: [8, 12, 9, 18, 22, 16, 28] }, { id: 'mail', label: 'Emails sent', value: '4,120', change: 0.04, series: [20, 35, 28, 48, 70, 55, 80] }, { id: 'ref', label: 'Refunds', value: '18', change: 0.12, lowerIsBetter: true, series: [1, 4, 2, 8, 3, 6, 2] }],
+                  stats: [{ id: 'rev', label: 'Total revenue', value: '$4,280', change: 0.08, series: [480, 520, 610, 590, 700, 680, 700] }, { id: 'mail', label: 'Emails sent', value: '4,120', change: 0.04, series: [420, 510, 560, 600, 640, 680, 710] }, { id: 'ref', label: 'Refunds', value: '18', change: 0.12, lowerIsBetter: true, series: [1, 4, 2, 8, 3, 6, 2] }],
                   overview: { labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], current: [3, 4, 3, 5, 6, 4, 3], previous: [3, 3, 4, 4, 5, 3, 3], segments: { team: { current: [2, 2, 2, 3, 3, 2, 2], previous: [1, 2, 2, 2, 2, 2, 2] } } },
                   focus: { label: 'Team plan', value: '128 seats', series: [12, 14, 15, 16, 18, 18, 19] },
                 },

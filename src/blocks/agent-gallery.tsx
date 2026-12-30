@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { usePrefersReducedMotion } from '../lib/motion';
 
 export type GalleryItem = {
@@ -24,24 +25,31 @@ export type AgentGalleryProps = {
   subtitle?: string;
   items: GalleryItem[];
   defaultIndex?: number;
+  index?: number;
+  onIndexChange?: (index: number) => void;
   className?: string;
 };
 
 const TABS = ['Runs', 'Tools', 'Context', 'Settings'] as const;
 
-export function AgentGallery({ title, subtitle, items, defaultIndex, className }: AgentGalleryProps) {
+export function AgentGallery({ title, subtitle, items, defaultIndex, index: indexProp, onIndexChange, className }: AgentGalleryProps) {
   const start = defaultIndex ?? Math.floor(items.length / 2);
-  const [index, setIndex] = useState(Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
+  const [inner, setInner] = useState(Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
+  const index = indexProp ?? inner;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Context');
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState('');
   const [added, setAdded] = useState<Record<string, { author: string; text: string; when?: string }[]>>({});
   const [created, setCreated] = useState(false);
   const reduced = usePrefersReducedMotion();
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const narrow = width > 0 && width < 760;
   const current = items[index];
 
   const open = (next: number) => {
-    setIndex(Math.min(items.length - 1, Math.max(0, next)));
+    const clamped = Math.min(items.length - 1, Math.max(0, next));
+    if (indexProp === undefined) setInner(clamped);
+    onIndexChange?.(clamped);
     setTab('Context');
   };
 
@@ -55,6 +63,7 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, className }
 
   return (
     <section
+      ref={ref}
       aria-roledescription="carousel"
       aria-label={title ?? 'Agent gallery'}
       tabIndex={0}
@@ -69,11 +78,12 @@ export function AgentGallery({ title, subtitle, items, defaultIndex, className }
       <div className="flex min-h-[360px] items-stretch gap-2 overflow-hidden @max-[760px]:min-h-[420px]">
         {items.map((item, itemIndex) => {
           const selected = itemIndex === index;
+          if (narrow && !selected && Math.abs(itemIndex - index) > 1) return null;
           return selected ? (
             <div
               key={item.id}
               aria-current="true"
-              className={cn('min-w-[280px] flex-[4] rounded-2xl p-3 text-left text-white', !reduced && 'transition-all duration-300')}
+              className={cn('rounded-2xl p-3 text-left text-white', narrow ? 'min-w-0 flex-1' : 'min-w-[280px] flex-[4]', !reduced && 'transition-all duration-300')}
               style={{ background: `linear-gradient(160deg, ${item.colors[0]}, ${item.colors[1]})` }}
             >
               <Card className={cn('bg-white/95 p-4 text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100', !reduced && 'translate-y-0 transition-transform duration-300')} data-screen={reduced ? 'still' : 'slide'}>

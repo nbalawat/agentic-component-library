@@ -18,11 +18,11 @@ export default function App() {
   return (
     <div className="min-h-screen">
       {/* Navigation */}
-      <nav className="bg-white shadow-sm border-b">
+      <nav className="border-b bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
             <div className="flex items-center">
-              <h1 className="text-xl font-semibold text-gray-900">
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-slate-100">
                 🤖 AI Agent Component Library
               </h1>
             </div>
@@ -32,7 +32,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "library"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Library
@@ -42,7 +42,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "run"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Run demo
@@ -52,7 +52,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "chat"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Chat demo
@@ -62,7 +62,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "control"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Control room
@@ -72,7 +72,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "screens"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Screens
@@ -82,7 +82,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "blocks"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Blocks
@@ -92,7 +92,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "agent-state"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Agent State Demo
@@ -102,7 +102,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "data-viz"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Data Visualization
@@ -112,7 +112,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "input-control"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Input & Control
@@ -122,7 +122,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "process-workflow"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Process & Workflow
@@ -132,7 +132,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "content-display"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Content & Display
@@ -142,7 +142,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "communication"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Communication
@@ -152,7 +152,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "layout-navigation"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Layout & Navigation
@@ -162,7 +162,7 @@ export default function App() {
                 className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                   currentView === "case"
                     ? "bg-blue-100 text-blue-700"
-                    : "text-gray-500 hover:text-gray-700"
+                    : "text-gray-500 hover:text-gray-700 dark:text-slate-300 dark:hover:text-slate-100"
                 }`}
               >
                 Case Workspace

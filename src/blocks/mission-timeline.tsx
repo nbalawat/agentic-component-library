@@ -4,6 +4,7 @@ import { Button } from '../components/library/button';
 import { Card } from '../components/library/card';
 import { elapsedMs, useNow } from '../lib/clock';
 import { cn } from '../lib/cn';
+import { useContainerWidth } from '../lib/container';
 import { formatDuration } from '../lib/format';
 import {
   FilterRadios,
@@ -66,6 +67,8 @@ export function MissionTimeline({
   const visible = all.filter((agent) => matchesFilter(agent, current));
   const inbox = visible.filter((agent) => agent.status === 'waiting' || agent.status === 'failed');
   const laneAgents: LaneAgent[] = visible.map((agent) => ({ id: agent.id, name: agent.name, model: agent.model, avatar: agent.avatar }));
+  const { ref, width } = useContainerWidth<HTMLElement>();
+  const split = width === 0 || width >= 860;
   const tasks: LaneTask[] = visible.flatMap((agent) =>
     (agent.tasks ?? [{ id: `${agent.id}-task`, title: agent.task, status: agent.status === 'done' || agent.status === 'failed' || agent.status === 'waiting' ? agent.status : 'running', start: agent.started ?? clock - 60_000, end: agent.ended, ask: agent.ask }]).map((task) => ({
       id: task.id,
@@ -79,13 +82,13 @@ export function MissionTimeline({
   );
 
   return (
-    <section aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
+    <section ref={ref} aria-label={title} className={cn('space-y-4 dark:text-slate-100', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">{title}</h2>
         <FilterRadios value={current} counts={counts} onChange={setFilter} />
       </div>
       <AgentRecap events={events.filter((event) => visible.some((agent) => agent.id === event.agent) || current === 'all')} since={since} />
-      <div className="grid min-w-0 gap-4 overflow-x-auto lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className={cn('grid min-w-0 gap-4 overflow-x-auto', split && 'grid-cols-[minmax(0,1fr)_280px]')}>
         <AgentLanes
           agents={laneAgents}
           tasks={tasks}
@@ -101,7 +104,7 @@ export function MissionTimeline({
             if (agent) onReject?.(agent);
           }}
         />
-        <section aria-label="Inbox" className="space-y-2">
+        <section aria-label="Inbox" className="min-h-48 space-y-2">
           <h3 className="font-medium">Needs you {inbox.length}</h3>
           {inbox.map((agent) => {
             const open = openInbox === agent.id;

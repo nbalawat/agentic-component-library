@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Dialog } from '../../ui/dialog';
 import { cn } from '../../lib/cn';
 import { usePrefersReducedMotion } from '../../lib/motion';
 import { asRecords, text } from './chart-data';
@@ -280,13 +281,9 @@ export function CollaborationStream({
           </div>
         </form>
       ) : null}
-      {preview ? (
-        <div role="dialog" aria-modal="true" aria-label={preview.name} className="border-t p-3 text-sm">
-          <p className="font-medium">{preview.name}</p>
-          <p className="mt-1 max-h-32 overflow-auto text-slate-600">{preview.body}</p>
-          <button type="button" className="mt-2 text-xs" onClick={() => setPreview(null)}>Close preview</button>
-        </div>
-      ) : null}
+      <Dialog open={Boolean(preview)} onClose={() => setPreview(null)} title={preview?.name} closeLabel="Close preview">
+        <p className="max-h-32 overflow-auto text-sm text-slate-600">{preview?.body}</p>
+      </Dialog>
       {children}
     </div>
   );

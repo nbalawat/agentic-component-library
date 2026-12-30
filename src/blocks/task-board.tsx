@@ -36,6 +36,7 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
   const [filterIndex, setFilterIndex] = useState(0);
   const [compact, setCompact] = useState(false);
   const [starred, setStarred] = useState(false);
+  const [shown, setShown] = useState<Record<string, number>>({});
   const filterList = useRef<HTMLUListElement>(null);
   const board = useRef<HTMLElement>(null);
   const restoreFocus = useRef<string | null>(null);
@@ -136,7 +137,7 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
             >
               <h3 className="mb-2 flex justify-between text-sm font-medium">{status.label}<span>{column.length}</span></h3>
               <div className="space-y-2">
-                {column.map((task) => (
+                {column.slice(0, shown[status.id] ?? 50).map((task) => (
                   <Card
                     key={task.key}
                     className={cn('cursor-pointer p-2', compact && 'py-1')}
@@ -172,6 +173,9 @@ export function TaskBoard({ tasks, statuses, labels, people, path, onChange, cla
                   </Card>
                 ))}
               </div>
+              {column.length > (shown[status.id] ?? 50) ? (
+                <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShown((current) => ({ ...current, [status.id]: (current[status.id] ?? 50) + 50 }))}>Show more</Button>
+              ) : null}
               {draft?.status === status.id ? (
                 <form
                   className="mt-2"

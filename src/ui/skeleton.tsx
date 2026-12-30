@@ -3,7 +3,7 @@ import { cn } from '../lib/cn';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('relative max-w-full overflow-hidden rounded-md bg-slate-200 motion-reduce:animate-none dark:bg-slate-700', className)} aria-hidden>
-    <span className="pointer-events-none absolute inset-0 animate-pulse bg-gradient-to-r from-transparent via-white/50 to-transparent motion-reduce:hidden" />
+    <span className="sheen-sweep pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/50 to-transparent motion-reduce:hidden" />
   </div>;
 }
 

@@ -76,6 +76,14 @@ export function ChatComposer({
   useEffect(() => {
     if (open === 'model') modelList.current?.focus();
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onTab = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Tab') setOpen(null);
+    };
+    document.addEventListener('keydown', onTab);
+    return () => document.removeEventListener('keydown', onTab);
+  }, [open]);
   const mentionQuery = value.includes('@') ? value.slice(value.lastIndexOf('@') + 1).toLowerCase() : '';
   const mentionHits = mentions.filter((item) => item.name.toLowerCase().includes(mentionQuery));
   const modelName = models.find((item) => item.id === model)?.name ?? model;
@@ -183,14 +191,14 @@ export function ChatComposer({
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Button type="button" variant="secondary" size="sm" aria-label="Add" aria-expanded={open === 'plus'} aria-haspopup="menu" aria-activedescendant={open === 'plus' ? `plus-${PLUS_ITEMS[active]?.id}` : undefined} onClick={() => { setOpen(open === 'plus' ? null : 'plus'); setActive(0); }}>
+            <Button type="button" variant="secondary" size="sm" aria-label="Add" aria-expanded={open === 'plus'} aria-haspopup="menu" aria-activedescendant={open === 'plus' ? `plus-${PLUS_ITEMS[active]?.id}` : undefined} onClick={() => { setOpen(open === 'plus' ? null : 'plus'); setActive(0); }} onKeyDown={(event) => { if (event.key === 'Tab' && open === 'plus') close(); if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen('plus'); } }}>
               +
             </Button>
             {open === 'plus' ? (
               <ul role="menu" aria-label="Add" className="absolute bottom-9 left-0 z-10 min-w-48 rounded-md border bg-white p-1 shadow" onKeyDown={(event) => menuKey(event, PLUS_ITEMS.length, (index) => { onAttach?.(PLUS_ITEMS[index].id); close(); })}>
                 {PLUS_ITEMS.map((item, index) => (
                   <li key={item.id}>
-                    <button id={`plus-${item.id}`} type="button" role="menuitem" className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { onAttach?.(item.id); close(); }}>
+                    <button id={`plus-${item.id}`} type="button" role="menuitem" tabIndex={-1} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { onAttach?.(item.id); close(); }}>
                       {item.label}
                     </button>
                   </li>
@@ -209,6 +217,7 @@ export function ChatComposer({
               aria-activedescendant={open === 'model' ? `model-${models[active]?.id}` : undefined}
               onClick={() => { setOpen(open === 'model' ? null : 'model'); setActive(Math.max(0, models.findIndex((item) => item.id === model))); }}
               onKeyDown={(event) => {
+                if (event.key === 'Tab' && open === 'model') close();
                 if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault();
                   setOpen('model');
@@ -227,7 +236,7 @@ export function ChatComposer({
               })}>
                 {models.map((item, index) => (
                   <li key={item.id}>
-                    <button id={`model-${item.id}`} type="button" role="option" aria-selected={item.id === model} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { setModel(item.id); onModelChange?.(item); setLive(`${item.name} selected`); close(); }}>
+                    <button id={`model-${item.id}`} type="button" role="option" tabIndex={-1} aria-selected={item.id === model} className={cn('block w-full rounded px-2 py-1 text-left text-sm', index === active && 'bg-slate-100')} onClick={() => { setModel(item.id); onModelChange?.(item); setLive(`${item.name} selected`); close(); }}>
                       {item.name}
                     </button>
                   </li>
@@ -244,6 +253,7 @@ export function ChatComposer({
               aria-haspopup="listbox"
               className={mode === 'full' ? 'text-rose-700' : undefined}
               onClick={() => { setOpen(open === 'approval' ? null : 'approval'); setActive(0); onRequestApproval?.(); }}
+              onKeyDown={(event) => { if (event.key === 'Tab' && open === 'approval') close(); if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen('approval'); } }}
             >
               {approvalLabel}
             </Button>
@@ -288,7 +298,7 @@ export function ChatComposer({
         <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
           {folders.length ? (
             <div className="relative min-w-0">
-              <button type="button" className="max-w-[10rem] truncate" aria-expanded={open === 'folder'} aria-haspopup="listbox" onClick={() => setOpen(open === 'folder' ? null : 'folder')}>
+              <button type="button" className="max-w-[10rem] truncate" aria-expanded={open === 'folder'} aria-haspopup="listbox" onClick={() => setOpen(open === 'folder' ? null : 'folder')} onKeyDown={(event) => { if (event.key === 'Tab' && open === 'folder') close(); }}>
                 {pickedFolder ?? 'Work in a folder'}
               </button>
               {open === 'folder' ? (
@@ -311,7 +321,7 @@ export function ChatComposer({
             </div>
           ) : null}
           <div className="relative ml-auto">
-            <button type="button" aria-expanded={open === 'apps'} aria-haspopup="menu" onClick={() => setOpen(open === 'apps' ? null : 'apps')}>
+            <button type="button" aria-expanded={open === 'apps'} aria-haspopup="menu" onClick={() => setOpen(open === 'apps' ? null : 'apps')} onKeyDown={(event) => { if (event.key === 'Tab' && open === 'apps') close(); }}>
               Connect apps {connectedMarks.map((app) => app.name).join(', ')}
             </button>
             {open === 'apps' ? (

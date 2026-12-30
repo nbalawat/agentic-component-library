@@ -66,6 +66,7 @@ export function AgentRecap({
   onUndo,
   onRedo,
   limit = 3,
+  replay,
   title = 'Since you looked',
   locale,
   className,
@@ -89,7 +90,7 @@ export function AgentRecap({
     }
     const frame = window.requestAnimationFrame(() => setDrawn(true));
     return () => window.cancelAnimationFrame(frame);
-  }, [reduced]);
+  }, [reduced, replay]);
   const lanes: RecapKind[] = ['needs', 'failed', 'done'];
   const counts = {
     done: list.filter((event) => event.kind === 'done').length,
@@ -155,9 +156,26 @@ export function AgentRecap({
       >
         <span className="absolute inset-x-0 bottom-0 h-px bg-slate-200" />
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          <defs>
+            <linearGradient id="recap-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#94a3b8" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {list.length ? (
+            <polygon
+              fill="url(#recap-area)"
+              points={`0,40 ${list.map((event) => {
+                const x = ((event.at - start) / (end - start)) * 100;
+                const y = event.kind === 'failed' ? 8 : event.kind === 'needs' ? 14 : 22;
+                return `${x},${y}`;
+              }).join(' ')} 100,40`}
+              opacity={drawn ? 1 : 0}
+            />
+          ) : null}
           <polyline
             fill="none"
-            stroke="#94a3b8"
+            stroke="#475569"
             strokeWidth="1.5"
             pathLength={1}
             strokeDasharray={1}
@@ -181,8 +199,9 @@ export function AgentRecap({
                 event.kind === 'failed' ? 'bg-rose-400' : event.kind === 'needs' ? 'bg-amber-400' : 'bg-emerald-400',
                 hot === event.id && 'scale-125 ring-2 ring-slate-900',
                 !reduced && 'transition',
+                drawn || reduced ? 'scale-100' : 'scale-0',
               )}
-              style={{ left: `${Math.min(98, Math.max(0, left))}%`, height: event.kind === 'failed' ? '70%' : event.kind === 'needs' ? '55%' : '40%' }}
+              style={{ left: `${Math.min(98, Math.max(0, left))}%`, height: event.kind === 'failed' ? '70%' : event.kind === 'needs' ? '55%' : '40%', transitionDelay: reduced ? undefined : `${Math.round(left * 7)}ms` }}
             />
           );
         })}
@@ -211,7 +230,7 @@ export function AgentRecap({
                 return (
                   <article
                     key={event.id}
-                    className={cn('flex min-h-28 flex-col rounded-lg border p-3', hot === event.id && 'bg-slate-50')}
+                    className={cn('flex min-h-28 flex-col rounded-lg border p-3', hot === event.id && 'bg-slate-50', !reduced && drawn && 'card-rise')}
                     onMouseEnter={() => setHot(event.id)}
                     onMouseLeave={() => setHot(null)}
                     onFocus={() => setHot(event.id)}

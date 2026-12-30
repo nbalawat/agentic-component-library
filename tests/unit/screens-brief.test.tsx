@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_CATALOG } from '../../src/screens/catalog';
 import { SCREEN_VIEWS } from '../../src/screens/registry';
 import { AccountsDatabaseScreen } from '../../src/screens/workspace-screens';
-import { AgentActivityScreen, AgentAgentsScreen, AgentCoordinationScreen, AgentInboxScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
+import { AgentActivityScreen, AgentAgentsScreen, AgentCoordinationScreen, AgentDecisionsScreen, AgentExecutionsScreen, AgentGuardrailsScreen, AgentHQScreen, AgentInboxBoardScreen, AgentInboxScreen, AgentInvestigationScreen, AgentMemoryScreen, AgentModelUsageScreen, AgentRoadmapScreen, AgentSchedulesScreen, AgentToolCallsScreen } from '../../src/screens/agent-screens';
 import { AgentRunHandoffsScreen } from '../../src/screens/run-screens';
 import { AIChatWorkflowBuilderScreen } from '../../src/screens/chat-screens';
 import { FlowBuilder } from '../../src/components/library/flow-builder';
@@ -21,15 +21,15 @@ const PREVIEW_MARKERS: Record<string, string[]> = {
   'agent-activity': ['Priya Shah', 'On its own', 'You approved'],
   agents: ['New agent', 'Working', 'Builder', 'All agents', 'Checking 48,210 rows'],
   'agent-coordination': ['Refund rules', 'Launch usage-based billing', 'Metering API', 'Import past usage'],
-  decisions: ['Send this reply to Dana', 'double charge'],
-  'agent-executions': ['Weekly support digest', 'Ticket #4821'],
-  'agent-guardrails': ['Card numbers', 'Refund limit'],
-  'agent-hq': ['Working now', 'Waiting for you'],
+  decisions: ['Send this reply to Dana', 'double charge', 'Which hero goes live', 'Northwind', '$6,000'],
+  'agent-executions': ['Weekly support digest', 'Ticket #4821', 'Look up order #1043', 'Support Ops', 'Run now'],
+  'agent-guardrails': ['Card numbers & IBANs', 'Refund limit', '1,294 checks', 'Ask you'],
+  'agent-hq': ['Working now', 'Waiting for you', 'Claude Code', 'Kenny', 'Support inbox'],
   inbox: ['Which queue should the ingest service use?', 'Kafka'],
-  'agent-inbox-board': ['Migrate users table', 'Needs you'],
-  'agent-investigation': ['Latency spike', 'Run 4291'],
-  'agent-memory': ['Lead with the decision', 'Works from Vienna'],
-  'agent-analytics': ['Sonnet', 'Tokens'],
+  'agent-inbox-board': ['Migrate users table', 'Clean up CRM contacts', 'Review PR #482', 'Needs you'],
+  'agent-investigation': ['Latency spike', 'Run 4291', 'Search Sentry', 'PR #4127'],
+  'agent-memory': ['Lead with the decision', 'Works from Vienna', 'Nothing goes out to clients on a Friday afternoon', 'Northwind'],
+  'agent-analytics': ['Sonnet 5.5', 'Support Copilot', '48.3M', 'DeepSeek V4'],
   'agent-orchestration': ['Market research', 'Orchestrator'],
   'agent-permissions': ['without asking'],
   'agent-releases': ['rolling out', 'Promote'],
@@ -361,6 +361,167 @@ describe('Agent / Coordination brief', () => {
     expect(onAssign).toHaveBeenCalledWith(expect.objectContaining({ id: 'import' }), 'builder');
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: 'import' }));
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Decisions brief', () => {
+  it('opens the Dana email, sends it, and takes the answer back', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const onUndo = vi.fn();
+    const { container } = render(<AgentDecisionsScreen onDecide={onDecide} onUndo={onUndo} />);
+    expect(screen.getByRole('navigation', { name: 'Decisions' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Send this reply to Dana about the outage?' })).toBeInTheDocument();
+    expect(screen.getByText(/You're right to be annoyed/)).toBeInTheDocument();
+    expect(screen.getByText('Merge the fix for the double charge at checkout?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send email' }));
+    expect(onDecide).toHaveBeenCalledWith(expect.objectContaining({ id: 'dana' }), expect.objectContaining({ verdict: 'primary' }));
+    expect(screen.getByText(/Email sent. 4 left./)).toBeInTheDocument();
+    await user.keyboard('z');
+    expect(onUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 'dana' }));
+    expect(screen.getByText(/Taken back:/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Which hero goes live/ }));
+    expect(screen.getByRole('radiogroup', { name: 'Hero images' })).toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Executions brief', () => {
+  it('opens Look up order, approves the waiting ticket, and retries a failed run', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    const onRetry = vi.fn();
+    const onRunNow = vi.fn();
+    const { container } = render(<AgentExecutionsScreen onApprove={onApprove} onRetry={onRetry} onRunNow={onRunNow} />);
+    expect(screen.getByRole('heading', { name: 'Support Ops' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Look up order #1043' })).toBeInTheDocument();
+    expect(screen.getByText(/Research agent · Claude Sonnet/)).toBeInTheDocument();
+    expect(screen.getByText(/Plan search · running/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Ticket #4821 · Refund request/ }));
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: 'ticket' }));
+    await user.click(screen.getByRole('button', { name: /Retry failed webhooks/ }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ id: 'retry' }));
+    await user.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(onRunNow).toHaveBeenCalled();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Guardrails brief', () => {
+  it('opens Refund limit, approves the held catch, and tests the rule', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const onToggle = vi.fn();
+    const { container } = render(<AgentGuardrailsScreen onDecide={onDecide} onToggle={onToggle} />);
+    expect(screen.getByText(/1,294 checks in the last hour/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Refund limit' })).toBeInTheDocument();
+    expect(screen.getAllByText('Refund $240 for order #1043 – arrived damaged').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onDecide).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' }), true);
+    expect(screen.getByText(/No catches waiting on you/)).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Refund limit' }));
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'refund' }), false);
+    expect(screen.getByRole('status')).toHaveTextContent(/set off Refund limit/);
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / HQ brief', () => {
+  it('shows the public board, opens billing-api, and signs it off', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const { container } = render(<AgentHQScreen onDecide={onDecide} />);
+    expect(screen.getAllByText('Claude Code').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kenny').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Support inbox').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Latest updates/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /billing-api, Wrote the Stripe v2 migration/ }));
+    expect(screen.getByRole('dialog', { name: 'billing-api' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onDecide).toHaveBeenCalledWith({ project: 'billing-api', agent: 'Claude Code', approved: true });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'billing-api' })).not.toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Inbox Board brief', () => {
+  it('opens Migrate users table and approves it', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    const { container } = render(<AgentInboxBoardScreen onApprove={onApprove} />);
+    expect(screen.getByRole('button', { name: 'Migrate users table, Waiting, Builder' })).toBeInTheDocument();
+    expect(screen.getByText('Clean up CRM contacts')).toBeInTheDocument();
+    expect(screen.getByText('Review PR #482')).toBeInTheDocument();
+    expect(screen.getByText(/2 need you, 3 running/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Migrate users table' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ id: 'migrate' }));
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Investigation brief', () => {
+  it('shows the latency run, opens Query, and approves the fix', async () => {
+    const user = userEvent.setup();
+    const onApprove = vi.fn();
+    const { container } = render(<AgentInvestigationScreen onApprove={onApprove} />);
+    expect(screen.getByRole('heading', { name: 'Latency spike' })).toBeInTheDocument();
+    expect(screen.getByText(/Run 4291/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Query, Database/ })).toBeInTheDocument();
+    expect(screen.getByText(/PR #4127 lowered the database pool/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Query, Database/ }));
+    expect(screen.getByText(/Every connection was taken/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApprove).toHaveBeenCalledWith(expect.objectContaining({ fix: expect.stringContaining('config/database.yml') }));
+    expect(screen.getByText('Fix approved')).toBeInTheDocument();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Memory brief', () => {
+  it('opens the Friday memory, forgets it, and keeps a review item', async () => {
+    const user = userEvent.setup();
+    const onForget = vi.fn();
+    const onKeep = vi.fn();
+    const { container } = render(<AgentMemoryScreen onForget={onForget} onKeep={onKeep} />);
+    expect(screen.getByRole('heading', { name: 'Nothing goes out to clients on a Friday afternoon' })).toBeInTheDocument();
+    expect(screen.getByText(/Send the weekly update to Northwind now/)).toBeInTheDocument();
+    expect(screen.getByText(/Held it until Monday 9:00/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Forget' }));
+    expect(onForget).toHaveBeenCalledWith('friday');
+    expect(screen.getByText(/Forgotten:/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /To review/ }));
+    await user.click(screen.getAllByRole('button', { name: 'Keep' })[0]);
+    expect(onKeep).toHaveBeenCalled();
+    expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('Agent / Model Usage brief', () => {
+  it('shows Support Copilot models, filters a row, and exports', async () => {
+    const user = userEvent.setup();
+    const onExport = vi.fn();
+    const { container } = render(<AgentModelUsageScreen onExport={onExport} />);
+    expect(screen.getByRole('button', { name: 'Support Copilot' })).toBeInTheDocument();
+    expect(screen.getByText('12.4k')).toBeInTheDocument();
+    expect(screen.getByText('94.9%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sonnet 5.5, Anthropic/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Opus 5.5, Anthropic/ }));
+    expect(screen.getByRole('button', { name: 'Opus 5.5' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    expect(onExport).toHaveBeenCalledWith('Last 7d');
     expect(container.querySelector('[data-family-view], [data-family]')).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });

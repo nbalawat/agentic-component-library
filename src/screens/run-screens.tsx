@@ -45,15 +45,23 @@ export function AIChatRunScreen({
   onStop?: () => void;
 }) {
   const [resolved, setResolved] = useState<'approved' | 'denied' | null>(null);
+  const [liveSteps, setLiveSteps] = useState(steps);
   const [openFile, setOpenFile] = useState(files[0]?.name ?? '');
-  const waiting = resolved ? undefined : steps.find((step) => step.approval && step.status === 'active');
-  const calls = steps.flatMap((step) => step.toolCalls ?? []);
+  const waiting = resolved ? undefined : liveSteps.find((step) => step.approval && step.status === 'active');
+  const calls = liveSteps.flatMap((step) => step.toolCalls ?? []);
+  const planStatus = liveSteps.every((step) => step.status === 'done') ? 'done' : 'running';
   const approve = (stepId: string) => {
     setResolved('approved');
+    setLiveSteps((current) => current.map((step) => {
+      if (step.id === stepId) return { ...step, status: 'done' };
+      if (step.status === 'pending') return { ...step, status: 'active' };
+      return step;
+    }));
     onApprove?.(stepId);
   };
   const deny = (stepId: string) => {
     setResolved('denied');
+    setLiveSteps((current) => current.map((step) => (step.id === stepId ? { ...step, status: 'failed', error: 'You held the draft' } : step)));
     onDeny?.(stepId);
   };
   useEffect(() => {
@@ -132,9 +140,9 @@ export function AIChatRunScreen({
       }
     >
       <p className="mb-3 text-sm text-slate-500">{agent}</p>
-      <AgentPlan title="Plan" status="running" steps={steps} />
+      <AgentPlan title="Plan" status={planStatus} steps={liveSteps} />
       <div className="mt-4 space-y-2">
-        {steps.some((step) => step.status === 'active') ? <ThinkingLoader label="Working through the plan" /> : null}
+        {liveSteps.some((step) => step.status === 'active') ? <ThinkingLoader label="Working through the plan" /> : null}
         {calls.map((call) => (
           <ToolCallCard key={call.name} name={call.name} status={call.status} summary={call.summary} args={call.args} result={call.result} duration={call.duration} defaultOpen />
         ))}

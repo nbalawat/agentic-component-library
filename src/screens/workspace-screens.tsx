@@ -29,10 +29,11 @@ function Guard({
   children,
   nav,
   defaultWorkOpen,
-}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; children: ReactNode }) {
+  workTitle,
+}: ScreenBaseProps & { title: string; emptyTitle: string; variant?: ShellVariant; work?: ReactNode; actions?: ReactNode; nav?: string[]; defaultWorkOpen?: boolean; workTitle?: string; children: ReactNode }) {
   if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenLoading /></ScreenFrame>;
   if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen}>{children}</ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} variant={variant} nav={nav} work={work} actions={actions} defaultWorkOpen={defaultWorkOpen} workTitle={workTitle}>{children}</ScreenFrame>;
 }
 
 const SIGNAL_LABEL: Record<string, string> = {
@@ -103,16 +104,29 @@ export function AccountsDatabaseScreen({
       emptyTitle="No accounts yet"
       nav={['Database', 'Accounts', 'People', 'Investors', 'Signals', 'Launches', 'Lists', 'Dashboards']}
       defaultWorkOpen={Boolean(opened)}
+      workTitle={opened?.name || (opened ? 'Untitled' : undefined)}
       {...base}
       work={
         opened ? (
-          <div>
+          <div className="space-y-3 text-sm">
             <h2 className="text-sm font-semibold" dir="auto">{opened.name || 'Untitled'}</h2>
-            <p className="mt-2 text-sm text-slate-500">{opened.industry ?? 'Unknown industry'} · {opened.domain ?? 'No domain'}</p>
-            <p className="mt-2 text-sm">Fit {Math.max(0, Math.min(100, opened.fit ?? 0))} of 100</p>
-            <p className="mt-1 text-sm">{opened.people ?? '–'} people · {opened.country ?? '–'}</p>
-            <p className="mt-1 text-sm">{opened.stage ?? 'Unknown stage'} · founded {opened.founded ?? '–'}</p>
-            <Button className="mt-3" size="sm" onClick={() => onOpen?.(opened)}>Open account</Button>
+            <p className="text-slate-500">{opened.industry ?? 'Unknown industry'} · {opened.domain ?? 'No domain'}</p>
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">What the agent found</h3>
+              <p className="mt-1">{SIGNAL_LABEL[opened.signal ?? ''] ?? 'Unknown signal'} · found {foundLabel(opened.hoursSinceFound)}</p>
+              <p className="mt-1">Fit {Math.max(0, Math.min(100, opened.fit ?? 0))} of 100</p>
+            </section>
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Company</h3>
+              <p className="mt-1">{opened.people != null ? opened.people.toLocaleString() : '–'} people · {opened.country ?? '–'}</p>
+              <p className="mt-1">{opened.growth != null ? `${opened.growth > 0 ? '+' : ''}${opened.growth}% in 90 days` : 'Growth unknown'}</p>
+              <p className="mt-1">{opened.stage ?? 'Unknown stage'} · founded {opened.founded ?? '–'}</p>
+            </section>
+            <section>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Activity</h3>
+              <p className="mt-1 text-slate-500">The research agent last checked this account {foundLabel(opened.hoursSinceFound)}.</p>
+            </section>
+            <Button size="sm" onClick={() => onOpen?.(opened)}>Open account</Button>
           </div>
         ) : (
           <div>
@@ -125,20 +139,25 @@ export function AccountsDatabaseScreen({
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="text-sm text-slate-500">The companies a research agent tracks</p>
-        <FilterMenu title="Filter" groups={[{ id: 'signal', title: 'Signal' }]} value={filters} onChange={(next) => { setFilters(next); setPage(1); setActive(0); }} />
+        <FilterMenu
+          title="Filter"
+          groups={[{ id: 'signal', title: 'Signal', options: Object.entries(SIGNAL_LABEL).map(([id, title]) => ({ id, title })) }]}
+          value={filters}
+          onChange={(next) => { setFilters(next); setPage(1); setActive(0); }}
+        />
       </div>
       {base.loading ? null : (
       <div className="overflow-x-auto rounded-2xl border bg-white dark:border-slate-700 dark:bg-slate-900">
-      <table className="w-full min-w-[46rem] text-left text-sm">
+      <table className="w-full text-left text-sm">
         <caption className="sr-only">Accounts</caption>
         <thead>
           <tr className="text-xs uppercase tracking-wide text-slate-500">
             <th className="px-4 py-3">#</th>
             <th className="px-4 py-3" aria-sort={sort.key === 'name' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('name')}>Company</button></th>
             <th className="px-4 py-3">Signal</th>
-            <th className="px-4 py-3" aria-sort={sort.key === 'people' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('people')}>People</button></th>
-            <th className="hidden px-4 py-3 md:table-cell" aria-sort={sort.key === 'found' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('found')}>Found</button></th>
-            <th className="px-4 py-3" aria-sort={sort.key === 'fit' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('fit')}>Fit</button></th>
+            <th className="px-3 py-3" aria-sort={sort.key === 'people' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('people')}>People</button></th>
+            <th className={cn('px-3 py-3', opened ? 'hidden' : 'hidden md:table-cell')} aria-sort={sort.key === 'found' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('found')}>Found</button></th>
+            <th className="px-3 py-3" aria-sort={sort.key === 'fit' ? sort.dir : 'none'}><button type="button" onClick={() => toggleSort('fit')}>Fit</button></th>
           </tr>
         </thead>
         <tbody
@@ -172,8 +191,8 @@ export function AccountsDatabaseScreen({
             const label = SIGNAL_LABEL[signal] ?? 'Unknown';
             return (
               <tr key={`${account.id}-${index}`} aria-selected={index === active} className={cn('border-t hover:bg-slate-50 motion-reduce:transition-none', index === active && 'bg-blue-50')}>
-                <td className="px-4 py-4 text-slate-500">{(page - 1) * pageSize + index + 1}</td>
-                <td className="px-4 py-4">
+                <td className="px-3 py-3 text-slate-500">{(page - 1) * pageSize + index + 1}</td>
+                <td className="px-3 py-3">
                   <button type="button" className="flex items-center gap-3 text-left" onClick={() => openAccount(account)}>
                     <Avatar name={account.name || '?'} size={32} />
                     <span>
@@ -182,10 +201,10 @@ export function AccountsDatabaseScreen({
                     </span>
                   </button>
                 </td>
-                <td className="px-4 py-4"><span className={cn('rounded-full px-2 py-0.5 text-xs', SIGNAL_TONE[signal] ?? 'bg-slate-100 text-slate-600')}>{label}</span></td>
-                <td className="whitespace-nowrap px-4 py-4">{account.people != null ? <>{account.people.toLocaleString()} <span className="text-xs text-slate-500">{account.growth != null ? `${account.growth > 0 ? '+' : ''}${account.growth}% in 90 days` : '–'}</span></> : '–'}</td>
-                <td className="hidden whitespace-nowrap px-4 py-4 text-slate-500 md:table-cell">{foundLabel(account.hoursSinceFound)}</td>
-                <td className="px-4 py-4"><FitRing fit={account.fit} /></td>
+                <td className="px-3 py-3"><span className={cn('rounded-full px-2 py-0.5 text-xs', SIGNAL_TONE[signal] ?? 'bg-slate-100 text-slate-600')}>{label}</span></td>
+                <td className="whitespace-nowrap px-3 py-3">{account.people != null ? <>{account.people.toLocaleString()} <span className="text-xs text-slate-500">{account.growth != null ? `${account.growth > 0 ? '+' : ''}${account.growth}%${opened ? '' : ' in 90 days'}` : '–'}</span></> : '–'}</td>
+                <td className={cn('whitespace-nowrap px-3 py-3 text-slate-500', opened ? 'hidden' : 'hidden md:table-cell')}>{foundLabel(account.hoursSinceFound)}</td>
+                <td className="px-3 py-3"><FitRing fit={account.fit} /></td>
               </tr>
             );
           })}

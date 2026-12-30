@@ -46,6 +46,7 @@ export function ScreenFrame({
   children,
   className,
   defaultWorkOpen,
+  workTitle,
 }: ScreenBaseProps & {
   title: string;
   nav?: string[];
@@ -56,17 +57,25 @@ export function ScreenFrame({
   children: ReactNode;
   user?: ScreenUser;
   defaultWorkOpen?: boolean;
+  workTitle?: string;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [workOpen, setWorkOpen] = useState(defaultWorkOpen ?? Boolean(work));
+  const [workWidth, setWorkWidth] = useState(240);
   useEffect(() => {
     if (defaultWorkOpen) setWorkOpen(true);
   }, [defaultWorkOpen]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
-  const [tabs, setTabs] = useState<string[]>(work ? ['Details'] : []);
-  const [tab, setTab] = useState('Details');
+  const [tabs, setTabs] = useState<string[]>(work ? [workTitle || 'Details'] : []);
+  const [tab, setTab] = useState(workTitle || 'Details');
+  useEffect(() => {
+    if (!workTitle) return;
+    setTabs((current) => (current.includes(workTitle) ? current : [...current.filter((item) => item !== 'Details'), workTitle]));
+    setTab(workTitle);
+    setWorkOpen(true);
+  }, [workTitle]);
   const shell =
     variant === 'flat'
       ? 'bg-slate-100'
@@ -188,8 +197,28 @@ export function ScreenFrame({
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <main className="min-w-0 flex-1 overflow-auto p-4">{children}</main>
           {workOpen ? (
-            <aside aria-label="Work area" className="w-full min-w-0 shrink-0 overflow-auto border-t bg-white dark:bg-slate-900 md:w-72 md:border-l md:border-t-0">
-              <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1">
+            <aside
+              aria-label="Work area"
+              className="relative w-full min-w-0 shrink-0 overflow-auto border-t bg-white dark:bg-slate-900 md:w-[var(--work-width)] md:border-l md:border-t-0"
+              style={{ ['--work-width' as string]: `${workWidth}px` }}
+            >
+              <button
+                type="button"
+                aria-label="Resize work area"
+                className="absolute inset-y-0 left-0 hidden w-1.5 cursor-col-resize bg-transparent hover:bg-blue-200 md:block"
+                onPointerDown={(event) => {
+                  const startX = event.clientX;
+                  const startWidth = workWidth;
+                  const move = (next: PointerEvent) => setWorkWidth(Math.min(480, Math.max(220, startWidth - (next.clientX - startX))));
+                  const stop = () => {
+                    window.removeEventListener('pointermove', move);
+                    window.removeEventListener('pointerup', stop);
+                  };
+                  window.addEventListener('pointermove', move);
+                  window.addEventListener('pointerup', stop);
+                }}
+              />
+              <div className="flex items-center gap-1 overflow-x-auto border-b px-2 py-1 md:pl-3" style={{ minWidth: undefined }}>
                 <div role="tablist" aria-label="Work tabs" className="flex items-center gap-1">
                   {(tabs.length ? tabs : ['Tools']).map((item) => (
                     <button
@@ -222,7 +251,7 @@ export function ScreenFrame({
                 ) : null}
               </div>
               <div role="tabpanel" className="p-3">
-                {work && tab === 'Details' ? work : (
+                {work && (tab === 'Details' || tab === workTitle) ? work : (
                   <div className="space-y-2 text-sm">
                     <p className="font-medium">{tab}</p>
                     <p className="text-slate-500">Tools, browser, notes, and suggested sources live here.</p>

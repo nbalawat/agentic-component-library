@@ -154,8 +154,8 @@ describe('composed screen flows', () => {
     await user.click(screen.getByRole('button', { name: 'Save profile' }));
     profile.unmount();
     const inbox = render(<AgentInboxScreen />);
-    await user.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(screen.getAllByText('Use last year’s figures?').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getAllByText('Which empty state for the dashboard?').length).toBeGreaterThan(0);
     inbox.unmount();
     const spend = render(<AIChatSpendPlannerScreen />);
     await user.click(screen.getByLabelText('Cache hits'));

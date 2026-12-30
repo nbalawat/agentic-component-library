@@ -34,10 +34,11 @@ function Guard({
   work,
   actions,
   children,
-}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  defaultWorkOpen,
+}: ScreenBaseProps & { title: string; emptyTitle: string; work?: ReactNode; actions?: ReactNode; defaultWorkOpen?: boolean; children: ReactNode }) {
   if (loading) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className}><ScreenLoading /></ScreenFrame>;
   if (empty) return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className}><ScreenEmpty title={emptyTitle} /></ScreenFrame>;
-  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} active="Agents" work={work} actions={actions}>{children}</ScreenFrame>;
+  return <ScreenFrame title={title} workspace={workspace} user={user} onNavigate={onNavigate} className={className} active="Agents" work={work} actions={actions} defaultWorkOpen={defaultWorkOpen}>{children}</ScreenFrame>;
 }
 
 export function AgentActivityScreen({
@@ -92,7 +93,9 @@ export function AgentActivityScreen({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Why it could</h3>
               <p className="mt-1">{selected.by === 'auto' ? 'On its own, under the Permissions rule for this app.' : 'You approved it before it ran.'}</p>
             </section>
-            {selected.final ? <p>Final: {selected.final}</p> : selected.undone ? <p>Undone</p> : <Button size="sm" variant="secondary" onClick={() => undo(selected)}>Undo this step</Button>}
+            {selected.preview ? <p>{selected.preview}</p> : null}
+            {selected.cost ? <p className="text-slate-500">Cost {selected.cost}</p> : null}
+            {selected.final ? <p>Final: {selected.final}</p> : selected.undone ? <p>Undone</p> : <Button size="sm" variant="secondary" aria-label={`Undo ${selected.text}`} onClick={() => undo(selected)}>Undo</Button>}
           </div>
         ) : (
           <p className="text-sm text-slate-500">Open a step to see what happened.</p>
@@ -149,7 +152,7 @@ export function AgentActivityScreen({
             setIndex((value) => Math.max(0, value - 1));
           }
           if (event.key === 'Enter' && visible[index]) setOpened(visible[index]);
-          if (event.key === 'u' && visible[index] && !visible[index].final) undo(visible[index]);
+          if (event.key === 'u' && visible[index] && !visible[index].final && !visible[index].undone) undo(visible[index]);
         }}
       >
         {groups.map((group) => (
@@ -159,23 +162,26 @@ export function AgentActivityScreen({
               {group.items.map((item) => {
                 const itemIndex = visible.findIndex((entry) => entry.id === item.id);
                 return (
-                  <li key={item.id} className={cn('flex items-center justify-between gap-3 rounded-xl border bg-white px-3 py-2 text-sm', itemIndex === index && 'border-blue-200 bg-blue-50', item.undone && 'opacity-70')}>
+                  <li key={item.id} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-xl border bg-white px-3 py-2 text-sm', itemIndex === index && 'border-blue-200 bg-blue-50', item.undone && 'opacity-70')}>
                     <button
                       type="button"
                       className="flex min-w-0 items-start gap-2 text-left"
                       aria-current={itemIndex === index ? 'true' : undefined}
+                      aria-label={`${item.at} ${item.text} ${item.app} ${item.task ?? ''} ${item.by === 'auto' ? 'On its own' : 'You approved'}${item.undone ? ' Undone' : ''}`}
                       onClick={() => {
                         setIndex(itemIndex);
                         setOpened(item);
                       }}
                     >
                       <Avatar name={item.app} size={24} />
-                      <span>
-                        <span className={cn('block', item.undone && 'line-through')}>{item.text}{item.undone ? ' · Undone' : ''}</span>
+                      <span className="min-w-0">
+                        <span className={cn('block', item.undone && 'line-through')} title={item.text}>{item.text}{item.undone ? ' · Undone' : ''}</span>
                         <span className="mt-0.5 block text-xs text-slate-500">{item.at} · {item.app} · {item.by === 'auto' ? 'On its own' : 'You approved'}{item.task ? ` · ${item.task}` : ''}</span>
                       </span>
                     </button>
-                    {item.final ? <Badge>Final: {item.final}</Badge> : item.undone ? <Badge>Undone</Badge> : <Button size="sm" variant="secondary" onClick={() => undo(item)}>Undo {item.text}</Button>}
+                    <div className="shrink-0 pt-0.5">
+                      {item.final ? <Badge>Final</Badge> : item.undone ? <Badge>Undone</Badge> : <Button size="sm" variant="secondary" aria-label={`Undo ${item.text}`} onClick={() => undo(item)}>Undo</Button>}
+                    </div>
                   </li>
                 );
               })}
@@ -704,21 +710,84 @@ export function AgentHQScreen(base: ScreenBaseProps) {
 
 export function AgentInboxScreen(base: ScreenBaseProps) {
   const questions = useMemo(() => [
-    { id: 'q1', kind: 'approval', title: 'Publish the draft?', options: ['Publish now', 'Wait for Priya'], task: 'Board prep' },
-    { id: 'q2', kind: 'decision', title: 'Use last year’s figures?', options: ['Use last year', 'Ask finance'], task: 'Board prep' },
-    { id: 'q3', kind: 'question', title: 'Which queue should the ingest service use?', options: ['Kafka', 'SQS', 'Keep the current queue'], task: 'Ingest' },
+    {
+      id: 'q1',
+      kind: 'question',
+      title: 'Which queue should the ingest service use?',
+      body: 'Events arrive in bursts of up to 20k a minute. The service needs retries, and a way to replay a day of events after a bad deploy.',
+      options: [
+        { name: 'Kafka', note: 'Recommended · A durable log – replay is built in', pros: ['Replays any day after a bad deploy', 'Takes the bursts with room to spare'], cons: ['One more cluster to run', 'Overkill below a thousand events a minute'] },
+        { name: 'SQS', note: 'Managed, nothing to operate', pros: ['No servers, pay per message', 'Retries and dead letters built in'], cons: ['No replay – a message is gone once read', 'Ordering only in FIFO queues'] },
+        { name: 'Postgres queue', note: 'Use the database you already have', pros: ['Nothing new to deploy', 'Jobs and data in one transaction'], cons: ['Won’t keep up with the bursts', 'Replay means writing it yourself'] },
+      ],
+      task: 'Ingest pipeline',
+      age: '4m',
+      files: ['ingest-design.md', 'load-test-results.csv'],
+    },
+    {
+      id: 'q2',
+      kind: 'decision',
+      title: 'Which empty state for the dashboard?',
+      body: 'The client dashboard is empty until the first sync finishes.',
+      options: [
+        { name: 'Show a sample', note: 'Lets people see the layout', pros: ['Clear first look'], cons: ['Can be mistaken for real data'] },
+        { name: 'Ask them to connect', note: 'Starts the real sync', pros: ['No fake numbers'], cons: ['Empty until they act'] },
+      ],
+      task: 'Client dashboard',
+      age: '18m',
+      files: ['dashboard-empty.md'],
+    },
+    {
+      id: 'q3',
+      kind: 'approval',
+      title: 'Send the weekly update to Northwind?',
+      body: 'The weekly note is ready for Priya Shah.',
+      options: [
+        { name: 'Send now', note: 'Goes out this afternoon', pros: ['Keeps the Friday cadence'], cons: ['Priya may still be in meetings'] },
+        { name: 'Wait until Monday', note: 'Gives the team a last read', pros: ['One more review'], cons: ['Misses the Friday slot'] },
+      ],
+      task: 'Weekly update',
+      age: '42m',
+      files: ['northwind-week-46.md'],
+    },
+    {
+      id: 'q4',
+      kind: 'decision',
+      title: 'What tone should the launch post have?',
+      body: 'The launch post is drafted and waiting on a voice.',
+      options: [
+        { name: 'Direct', note: 'Lead with the decision', pros: ['Short and clear'], cons: ['Less warmth'] },
+        { name: 'Warm', note: 'Open with the customer', pros: ['Sounds like the brand'], cons: ['Takes longer to get to the point'] },
+      ],
+      task: 'Launch post',
+      age: '1h',
+      files: ['launch-post.md'],
+    },
+    {
+      id: 'q5',
+      kind: 'decision',
+      title: 'Keep the old API until March or drop it now?',
+      body: 'Two clients still call v1.',
+      options: [
+        { name: 'Keep until March', note: 'Gives clients a window', pros: ['Fewer support tickets'], cons: ['Two APIs to run'] },
+        { name: 'Drop it now', note: 'Finish the migration', pros: ['One API to support'], cons: ['Breaks the remaining clients'] },
+      ],
+      task: 'API migration',
+      age: '3h',
+      files: ['api-migration.md'],
+    },
   ], []);
   const [index, setIndex] = useState(0);
   const [tab, setTab] = useState<'open' | 'done'>('open');
   const [done, setDone] = useState<string[]>([]);
   const [later, setLater] = useState<string[]>([]);
   const openItems = questions.filter((item) => !done.includes(item.id));
-  const current = openItems[index];
+  const current = openItems[Math.min(index, Math.max(0, openItems.length - 1))];
   const send = (id?: string) => {
     const target = id ?? current?.id;
     if (!target) return;
     setDone((items) => (items.includes(target) ? items : [...items, target]));
-    setIndex((value) => value + 1);
+    setIndex((value) => Math.min(value, Math.max(0, openItems.length - 2)));
   };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -737,8 +806,29 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [current, openItems.length]);
   return (
-    <Guard title="Inbox" emptyTitle="Inbox zero" {...base} work={<p className="text-sm">{current ? `Task · ${current.task}` : 'No task is open.'}</p>}>
-      <div className="mb-3 flex gap-2">
+    <Guard
+      title="Inbox"
+      emptyTitle="Inbox zero"
+      defaultWorkOpen
+      {...base}
+      work={
+        current ? (
+          <div className="space-y-2 text-sm">
+            <h2 className="font-semibold">{current.task}</h2>
+            <p className="text-slate-500">{current.body}</p>
+            <p>Status · Waiting on you</p>
+            <p>Project · Northwind</p>
+            <ul className="space-y-1">
+              {current.files.map((file) => <li key={file}>{file}</li>)}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-sm">No task is open.</p>
+        )
+      }
+    >
+      <div className="mb-3 flex items-center gap-2">
+        <p className="mr-auto text-sm text-slate-500">Inbox {openItems.length}</p>
         <Button size="sm" variant={tab === 'open' ? 'primary' : 'secondary'} onClick={() => setTab('open')}>Open</Button>
         <Button size="sm" variant={tab === 'done' ? 'primary' : 'secondary'} onClick={() => setTab('done')}>Done</Button>
       </div>
@@ -752,29 +842,38 @@ export function AgentInboxScreen(base: ScreenBaseProps) {
           ))}
         </ul>
       ) : current ? (
-        <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+        <div className="grid gap-4">
           <ul className="space-y-1">
             {openItems.map((item, itemIndex) => (
               <li key={item.id}>
-                <button type="button" className={cn('w-full rounded-lg px-2 py-2 text-left text-sm', itemIndex === index && 'bg-blue-50')} onClick={() => setIndex(itemIndex)}>{item.title}{item.options.includes('Kafka') ? ' · Kafka' : ''}</button>
+                <button type="button" className={cn('w-full rounded-lg px-2 py-2 text-left text-sm', itemIndex === Math.min(index, openItems.length - 1) && 'bg-blue-50')} onClick={() => setIndex(itemIndex)}>
+                  <span className="block">{item.title}</span>
+                  <span className="block text-xs text-slate-500">{item.task} · {item.age}</span>
+                </button>
               </li>
             ))}
           </ul>
           <div className="space-y-3">
+            <p className="text-xs text-slate-500">{current.task} · {current.age} ago</p>
             <p className="text-sm font-medium">{current.title}</p>
-            <p className="text-xs text-slate-500">{current.kind} · {current.task}{later.includes(current.id) ? ' · Later' : ''}</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="text-sm text-slate-600">{current.body}</p>
+            <div className="space-y-2">
               {current.options.map((option, optionIndex) => (
-                <Button key={option} size="sm" variant="secondary" onClick={() => send(current.id)}>{optionIndex + 1}. {option}</Button>
+                <button key={option.name} type="button" className="w-full rounded-xl border px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => send(current.id)}>
+                  <span className="font-medium">{optionIndex + 1}. {option.name}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{option.note}</span>
+                  <span className="mt-1 block text-xs text-emerald-700">{option.pros.map((item) => `+ ${item}`).join(' · ')}</span>
+                  <span className="mt-0.5 block text-xs text-red-700">{option.cons.map((item) => `– ${item}`).join(' · ')}</span>
+                </button>
               ))}
             </div>
             <div className="flex gap-2">
-              <Button onClick={() => send(current.id)}>Approve</Button>
-              <Button variant="secondary" onClick={() => { setLater((items) => [...items, current.id]); setIndex((value) => value + 1); }}>Later</Button>
+              <Button onClick={() => send(current.id)}>Send</Button>
+              <Button variant="secondary" onClick={() => { setLater((items) => [...items, current.id]); setIndex((value) => Math.min(value + 1, Math.max(0, openItems.length - 1))); }}>Later</Button>
             </div>
           </div>
         </div>
-      ) : <ScreenEmpty title="Inbox zero" />}
+      ) : <ScreenEmpty title="Nothing in your inbox yet" description="Go to Thread when a question arrives." />}
     </Guard>
   );
 }

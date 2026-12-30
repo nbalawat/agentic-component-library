@@ -34,8 +34,8 @@ export const runRoot: TreeAgent = {
 };
 
 export const runSteps: RunStep[] = [
-  { id: 'collect', title: 'Collect sources', status: 'done', tool: 'search_web', toolCalls: [{ name: 'search_web', summary: '3 pages', status: 'success', args: { q: 'q3 pricing' }, result: { hits: 3 } }] },
-  { id: 'draft', title: 'Draft the memo', status: 'done', tool: 'write', toolCalls: [{ name: 'write_doc', summary: 'board-memo.md', status: 'success' }] },
+  { id: 'collect', title: 'Collect sources', status: 'done', tool: 'search_web', toolCalls: [{ name: 'search_web', summary: '3 pages', status: 'success', args: { q: 'q3 pricing' }, result: { hits: 3 }, duration: 820 }] },
+  { id: 'draft', title: 'Draft the memo', status: 'done', tool: 'write', toolCalls: [{ name: 'write_doc', summary: 'board-memo.md', status: 'success', args: { file: 'board-memo.md' }, result: { file: 'board-memo.md', words: 420, changed: 21 }, duration: 1100 }] },
   {
     id: 'approve',
     title: 'Wait for approval',
@@ -83,12 +83,15 @@ export const accounts: AccountRow[] = [
 ];
 
 export const activityItems: ActivityItem[] = [
-  { id: 'a1', at: '09:14', app: 'Mail', text: 'Sent the weekly update to Priya Shah', task: 'Weekly update', by: 'approved' },
-  { id: 'a2', at: '09:02', app: 'Docs', text: 'Drafted the Q3 memo', task: 'Board prep', by: 'auto' },
-  { id: 'a4', at: '08:41', app: 'Mail', text: 'Asked Tom Becker for the staging keys', task: 'Onboarding emails', by: 'approved' },
-  { id: 'a5', at: '07:18', app: 'GitHub', text: 'Opened pull request #482 – Retry failed billing webhooks', task: 'Billing webhooks', by: 'auto' },
-  { id: 'a3', at: 'Yesterday', app: 'Calendar', text: 'Moved the review to Friday', by: 'auto', final: 'The meeting already happened' },
+  { id: 'a1', at: '12:58', app: 'Gmail', text: 'Sent the weekly update to Priya Shah', task: 'Weekly update', by: 'approved', preview: 'To priya.shah@northwind.com · Subject Northwind – week 46', cost: '€0.04' },
+  { id: 'a2', at: '12:32', app: 'Billing', text: 'Refunded 38 € to Hannah Kim', task: 'Billing webhooks', by: 'auto', final: 'The refund already settled' },
+  { id: 'a7', at: '12:06', app: 'Slack', text: 'Posted the staging link in #platform', task: 'Billing webhooks', by: 'auto' },
+  { id: 'a5', at: '11:35', app: 'GitHub', text: 'Opened pull request #482 – Retry failed billing webhooks', task: 'Billing webhooks', by: 'auto' },
+  { id: 'a8', at: '10:10', app: 'Calendar', text: 'Booked a review call with Tom Becker for Thursday 10:30', task: 'Onboarding emails', by: 'approved' },
+  { id: 'a9', at: '09:10', app: 'Docs', text: 'Created “Northwind – ingest design” in Clients', task: 'Ingest pipeline', by: 'auto' },
+  { id: 'a3', at: 'Yesterday', app: 'GitHub', text: 'Merged #479 – Move our apps to API v2', task: 'API migration', by: 'approved', final: 'The merge already landed' },
   { id: 'a6', at: 'Yesterday', app: 'Mail', text: 'Sent an invoice reminder to Lumen Studio', task: 'Billing webhooks', by: 'approved', undone: true },
+  { id: 'a4', at: 'Yesterday', app: 'Mail', text: 'Asked Tom Becker for the staging keys', task: 'Billing webhooks', by: 'approved', final: 'The keys were already rotated' },
 ];
 
 export const agents = [

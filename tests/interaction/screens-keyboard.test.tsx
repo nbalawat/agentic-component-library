@@ -58,9 +58,11 @@ describe('screen keyboard', () => {
     expect(screen.getByLabelText('Search activity')).toHaveValue('');
     screen.getByLabelText('Activity steps').focus();
     await user.keyboard('j');
-    expect(screen.getByRole('button', { name: /Drafted the Q3 memo 09:02/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: /12:32 Refunded 38 € to Hannah Kim/ })).toHaveAttribute('aria-current', 'true');
+    await user.keyboard('j');
+    expect(screen.getByRole('button', { name: /12:06 Posted the staging link/ })).toHaveAttribute('aria-current', 'true');
     await user.keyboard('u');
-    expect(onUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 'a2' }));
+    expect(onUndo).toHaveBeenCalledWith(expect.objectContaining({ id: 'a7' }));
   });
 
   it('moves agents with J and K', async () => {
@@ -76,11 +78,11 @@ describe('screen keyboard', () => {
   it('advances the inbox with J and Enter', async () => {
     const user = userEvent.setup();
     render(<AgentInboxScreen />);
-    expect(screen.getAllByText('Publish the draft?').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Which queue should the ingest service use?').length).toBeGreaterThan(0);
     await user.keyboard('j');
-    expect(screen.getAllByText('Use last year’s figures?').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Which empty state for the dashboard?').length).toBeGreaterThan(0);
     await user.keyboard('{Enter}');
-    expect(screen.getByText('Inbox zero')).toBeInTheDocument();
+    expect(screen.getAllByText('Send the weekly update to Northwind?').length).toBeGreaterThan(0);
   });
 
   it('closes the orchestration panel with Escape and moves run tabs with arrows', async () => {

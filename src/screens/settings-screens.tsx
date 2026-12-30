@@ -65,7 +65,7 @@ export function SettingsGeneralScreen({
         </label>
         <p className="text-xs text-slate-500">{context.length}/2,000 · Added to every chat in this workspace</p>
         <Button type="submit">Save workspace</Button>
-        {saved ? <p role="status">{saved}</p> : null}
+        {saved ? <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{saved}</p> : null}
       </form>
       <section className="mt-6 rounded-2xl border border-red-200 bg-red-50/40 p-4">
         <h2 className="font-medium">Danger zone</h2>

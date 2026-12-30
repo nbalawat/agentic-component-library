@@ -148,6 +148,11 @@ describe('Accounts / Database brief', () => {
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ name: 'Bluepeak' }));
     expect(screen.getByRole('heading', { name: 'Bluepeak' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open account' })).toBeInTheDocument();
+    expect(screen.getByText('What the agent found')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Fit/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Fit 92 of 100').length).toBeGreaterThan(0);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
   });
 
   it('keeps messy rows readable and passes axe after opening a row', async () => {

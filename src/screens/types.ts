@@ -89,6 +89,9 @@ export type ActivityItem = {
   by: 'auto' | 'approved';
   undone?: boolean;
   final?: string;
+  preview?: string;
+  cost?: string;
+  rule?: string;
 };
 
 export type NamedItem = { id: string; title?: string; name?: string; status?: string; detail?: string; description?: string };

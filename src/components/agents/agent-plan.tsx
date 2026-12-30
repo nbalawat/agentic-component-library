@@ -53,6 +53,7 @@ export function AgentPlan({
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="text-sm font-medium">{index + 1}. {step.title}</div>
+                {step.status ? <div className="text-xs text-slate-500">{step.status === 'done' ? 'Done' : step.status === 'active' ? 'In progress' : step.status === 'failed' ? 'Failed' : 'Pending'}</div> : null}
                 {step.detail ? <div className="text-xs text-slate-500">{step.detail}</div> : null}
                 {step.tool ? <code className="text-xs">{step.tool}</code> : null}
                 {step.error ? <div className="text-xs text-red-600">{step.error}</div> : null}
